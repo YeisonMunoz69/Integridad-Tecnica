@@ -1,0 +1,14 @@
+{
+  "archivo_origen": "C:\\Users\\yjmg1\\Desktop\\Integridad-Tecnica\\data\\muestra_cc.jsonl",
+  "fecha_procesamiento": "2026-05-25 16:32:58",
+  "tamano_bytes": 4487867,
+  "tamano_mb": 4.28,
+  "hash_sha256": "54f4a38ef5676a959ad9b446cd6076f584b482e030914763bb5cf078d2f8e3c3",
+  "formato": ".jsonl",
+  "total_registros": 800,
+  "columnas": [
+    "url",
+    "texto",
+    "texto_limpio"
+  ]
+}

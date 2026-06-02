@@ -1,0 +1,44 @@
+{
+  "scorecard_id": "SC-20260520-151826",
+  "run": "cc_20260520",
+  "fecha_generacion": "2026-05-20T15:18:26.969781",
+  "proyecto": "Evaluacion de Integridad Tecnica en Datos de Entrenamiento de LLMs",
+  "institucion": "Colegio Mayor del Cauca - Ingenieria Informatica",
+  "metricas": {
+    "MI-01_ratio_duplicados": {
+      "valor": 5.13,
+      "unidad": "%",
+      "metodo": "MinHash + LSH (Jaccard >= 0.8)",
+      "umbral_alerta": ">10.0%",
+      "pares_duplicados": 1634
+    },
+    "MI-02_pct_pii": {
+      "valor": 32.9,
+      "unidad": "%",
+      "metodo": "Regex (email, telefono, IPv4, cedula, credenciales)",
+      "umbral_alerta": ">2.0%",
+      "documentos_con_pii": 10478
+    },
+    "MI-03_toxicidad": {
+      "score_promedio": 0.00022,
+      "pct_documentos_toxicos": 5.48,
+      "metodo": "Diccionario ponderado (200+ terminos, normalizado por longitud)",
+      "umbral_alerta": "score_promedio > 0.001",
+      "documentos_toxicos": 1746
+    },
+    "MI-04_registros_limpios": {
+      "valor": 99.52,
+      "unidad": "%",
+      "metodo": "Filtros heuristicos (HTML, longitud, completitud)",
+      "umbral_alerta": "<95.0%",
+      "registros_originales": 32000,
+      "registros_finales": 31845
+    }
+  },
+  "recomendaciones": [
+    "DUPLICACION CONTROLADA: Dentro del limite recomendado.",
+    "PII DETECTADA: 32.9% de documentos contienen posibles datos personales. Aplicar ofuscacion o revision manual antes del uso.",
+    "TOXICIDAD ELEVADA: 5.5% de documentos superan el umbral. Filtrar antes del entrenamiento.",
+    "CALIDAD ESTRUCTURAL ADECUADA: El descarte esta dentro del rango normal."
+  ]
+}

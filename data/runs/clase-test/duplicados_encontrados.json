@@ -1,0 +1,170 @@
+{
+  "parametros": {
+    "n_gramas": 5,
+    "num_perm": 64,
+    "umbral_jaccard": 0.8,
+    "bandas": 8,
+    "filas_por_banda": 8
+  },
+  "total_documentos": 799,
+  "total_duplicados": 31,
+  "porcentaje_duplicados": 3.88,
+  "nota": "",
+  "duplicados": [
+    {
+      "doc_a": 0,
+      "doc_b": 575,
+      "jaccard": 0.9219
+    },
+    {
+      "doc_a": 226,
+      "doc_b": 227,
+      "jaccard": 0.9219
+    },
+    {
+      "doc_a": 243,
+      "doc_b": 244,
+      "jaccard": 1.0
+    },
+    {
+      "doc_a": 259,
+      "doc_b": 260,
+      "jaccard": 1.0
+    },
+    {
+      "doc_a": 259,
+      "doc_b": 261,
+      "jaccard": 1.0
+    },
+    {
+      "doc_a": 259,
+      "doc_b": 262,
+      "jaccard": 1.0
+    },
+    {
+      "doc_a": 259,
+      "doc_b": 263,
+      "jaccard": 1.0
+    },
+    {
+      "doc_a": 260,
+      "doc_b": 261,
+      "jaccard": 1.0
+    },
+    {
+      "doc_a": 260,
+      "doc_b": 262,
+      "jaccard": 1.0
+    },
+    {
+      "doc_a": 260,
+      "doc_b": 263,
+      "jaccard": 1.0
+    },
+    {
+      "doc_a": 261,
+      "doc_b": 262,
+      "jaccard": 1.0
+    },
+    {
+      "doc_a": 261,
+      "doc_b": 263,
+      "jaccard": 1.0
+    },
+    {
+      "doc_a": 262,
+      "doc_b": 263,
+      "jaccard": 1.0
+    },
+    {
+      "doc_a": 284,
+      "doc_b": 315,
+      "jaccard": 1.0
+    },
+    {
+      "doc_a": 356,
+      "doc_b": 375,
+      "jaccard": 0.9062
+    },
+    {
+      "doc_a": 513,
+      "doc_b": 514,
+      "jaccard": 0.8438
+    },
+    {
+      "doc_a": 589,
+      "doc_b": 590,
+      "jaccard": 0.8281
+    },
+    {
+      "doc_a": 621,
+      "doc_b": 622,
+      "jaccard": 0.8438
+    },
+    {
+      "doc_a": 621,
+      "doc_b": 624,
+      "jaccard": 0.8125
+    },
+    {
+      "doc_a": 621,
+      "doc_b": 627,
+      "jaccard": 0.875
+    },
+    {
+      "doc_a": 621,
+      "doc_b": 629,
+      "jaccard": 0.8438
+    },
+    {
+      "doc_a": 622,
+      "doc_b": 624,
+      "jaccard": 0.8281
+    },
+    {
+      "doc_a": 622,
+      "doc_b": 625,
+      "jaccard": 0.8125
+    },
+    {
+      "doc_a": 622,
+      "doc_b": 627,
+      "jaccard": 0.8906
+    },
+    {
+      "doc_a": 622,
+      "doc_b": 629,
+      "jaccard": 0.8438
+    },
+    {
+      "doc_a": 624,
+      "doc_b": 627,
+      "jaccard": 0.8594
+    },
+    {
+      "doc_a": 624,
+      "doc_b": 629,
+      "jaccard": 0.8125
+    },
+    {
+      "doc_a": 625,
+      "doc_b": 627,
+      "jaccard": 0.8438
+    },
+    {
+      "doc_a": 627,
+      "doc_b": 629,
+      "jaccard": 0.8906
+    },
+    {
+      "doc_a": 664,
+      "doc_b": 665,
+      "jaccard": 1.0
+    },
+    {
+      "doc_a": 666,
+      "doc_b": 667,
+      "jaccard": 0.8125
+    }
+  ]
+}

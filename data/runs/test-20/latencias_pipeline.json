@@ -1,0 +1,11 @@
+{
+  "latencias": {
+    "Ingesta": 0.24,
+    "Filtros Heuristicos": 0.07,
+    "Deduplicacion (MinHash + LSH)": 22.92,
+    "Analisis de Toxicidad": 0.26,
+    "Deteccion de PII (Regex)": 0.79,
+    "Scorecard de Integridad": 0.1
+  },
+  "total_s": 24.38
+}

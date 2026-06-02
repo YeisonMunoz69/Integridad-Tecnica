@@ -1,0 +1,225 @@
+
+======================================================================
+  PIPELINE � Run: test-nuevo
+  Carpeta: data\runs\test-nuevo
+======================================================================
+
+----------------------------------------------------------------------
+MODULO: Ingesta (JSONL/CSV/Parquet -> Parquet) (SCRUM-19)
+----------------------------------------------------------------------
+======================================================================
+PIPELINE DE INGESTA - SCRUM-19
+======================================================================
+[INFO] Calculando metadatos de la muestra...
+       Archivo : C:\Users\yjmg1\Desktop\Integridad-Tecnica\Integridad-Tecnica\data\muestra_cc.jsonl
+       Formato : .jsonl
+       Tamano  : 199.2952 MB
+       SHA256  : d1260c04eacf9eae...
+
+[INFO] Iniciando lectura por chunks (tamano=10000)...
+[INFO] Procesando chunk 01 (10000 registros)... OK
+[INFO] Procesando chunk 02 (10000 registros)... OK
+[INFO] Procesando chunk 03 (10000 registros)... OK
+[INFO] Procesando chunk 04 (3451 registros)... OK
+
+[INFO] Total registros procesados: 33451
+[INFO] Tiempo total: 12.78 s
+
+[INFO] Validando schema del Parquet...
+       Columnas: ['url', 'texto', 'texto_limpio']
+[INFO] Metadatos guardados en data\runs\test-nuevo\metadatos_ingesta.json
+
+======================================================================
+INGESTA COMPLETADA EXITOSAMENTE
+======================================================================
+Registros  : 33451
+Parquet    : 204154.74 KB
+
+[OK] Ingesta completada en 13.02 s.
+
+----------------------------------------------------------------------
+MODULO: Filtros Heuristicos (SCRUM-21)
+----------------------------------------------------------------------
+======================================================================
+FILTROS HEURISTICOS - SCRUM-21
+======================================================================
+[INFO] Cargando dataset desde Parquet...
+       Registros cargados: 33451
+
+[INFO] Filtro 1: Ratio HTML/texto > 0.3 ...
+       Descartados: 162 (0.48%)
+[INFO] Filtro 2: Longitud < 100 caracteres ...
+       Descartados: 0 (0.00%)
+[INFO] Filtro 3: texto_limpio vacio o nulo ...
+       Descartados: 0 (0.00%)
+
+======================================================================
+RESUMEN DE FILTROS HEURISTICOS
+======================================================================
+Regla                                     Descartados        %
+--------------------------------------------------------------
+Ratio HTML/texto                                  162    0.48%
+Longitud minima                                     0    0.00%
+Texto vacio                                         0    0.00%
+--------------------------------------------------------------
+TOTAL DESCARTADO                                  162    0.48%
+TOTAL REGISTROS LIMPIOS                         33289   99.52%
+======================================================================
+
+[OK] Filtros Heuristicos completado en 2.53 s.
+
+----------------------------------------------------------------------
+MODULO: Deduplicacion (MinHash + LSH) (SCRUM-20)
+----------------------------------------------------------------------
+======================================================================
+DEDUPLICACION DIFUSA (MinHash + LSH) - SCRUM-20
+======================================================================
+[INFO] Cargando dataset depurado...
+       Documentos: 33,289
+[INFO] Generando firmas (33,289 documentos, puede tomar 1-2 min)...
+  Procesados: 5,000/33,289  Procesados: 10,000/33,289  Procesados: 15,000/33,289  Procesados: 20,000/33,289  Procesados: 25,000/33,289  Procesados: 30,000/33,289  Firmas generadas: 33,289/33,289          
+       Tiempo construccion: 780.8 s
+       Indice LSH: 8 bandas x 8 filas
+[INFO] Buscando pares duplicados (umbral Jaccard >= 0.8)...
+  Revisados: 0/33,289 | Pares: 0  Revisados: 5,000/33,289 | Pares: 361  Revisados: 10,000/33,289 | Pares: 746  Revisados: 15,000/33,289 | Pares: 1,138  Revisados: 20,000/33,289 | Pares: 1,264  Revisados: 25,000/33,289 | Pares: 1,421  Revisados: 30,000/33,289 | Pares: 1,623  Revisados: 33,289/33,289 | Pares: 1,684          
+
+======================================================================
+RESULTADOS DE DEDUPLICACION
+======================================================================
+Documentos analizados       : 33,289
+Pares duplicados detectados : 1,684
+Porcentaje de duplicados    : 5.06%
+Tiempo total                : 781.1 s
+
+Ejemplos de pares duplicados:
+  Doc 2 <-> Doc 2525 (Jaccard: 0.984)
+  Doc 27 <-> Doc 28 (Jaccard: 0.922)
+  Doc 153 <-> Doc 155 (Jaccard: 1.000)
+  Doc 159 <-> Doc 160 (Jaccard: 0.891)
+  Doc 159 <-> Doc 4754 (Jaccard: 0.922)
+======================================================================
+
+[OK] Deduplicacion (MinHash + LSH) completado en 781.53 s.
+
+----------------------------------------------------------------------
+MODULO: Analisis de Toxicidad (SCRUM-22)
+----------------------------------------------------------------------
+======================================================================
+ANALISIS DE TOXICIDAD (DICCIONARIO PONDERADO) - SCRUM-22
+======================================================================
+[INFO] Cargando dataset depurado...
+       Documentos: 33289
+[INFO] Cargando diccionario desde toxicidad_dic.json...
+       Terminos: 208
+[INFO] Calculando scores de toxicidad...
+
+======================================================================
+DISTRIBUCION DE SCORES DE TOXICIDAD
+======================================================================
+  Minimo      : 0.000000
+  Maximo      : 0.120000
+  Media       : 0.000224
+  Mediana     : 0.000000
+  Desv. Est.  : 0.001509
+  Percentil90 : 0.000342
+  Percentil95 : 0.001153
+
+  Documentos con score > 0.5: 0 (0.00%)
+======================================================================
+
+[OK] Analisis de Toxicidad completado en 8.04 s.
+
+----------------------------------------------------------------------
+MODULO: Deteccion de PII (Regex) (SCRUM-23)
+----------------------------------------------------------------------
+======================================================================
+DETECCION DE PII POR EXPRESIONES REGULARES - SCRUM-23
+======================================================================
+[INFO] Cargando dataset con scores de toxicidad...
+       Documentos: 33289
+[INFO] Aplicando 5 patrones regex...
+[INFO] Redactando PII detectada en texto_limpio...
+       Documentos con texto redactado: 13292
+
+======================================================================
+RESULTADOS DE DETECCION DE PII
+======================================================================
+Categoria                  Detecciones  % del total
+-------------------------------------------------------
+email                             8737       26.25%
+telefono                          1575        4.73%
+ipv4                               263        0.79%
+cedula                            3031        9.11%
+credenciales_url                     1        0.00%
+-------------------------------------------------------
+TOTAL CON PII                    10953       32.90%
+
+======================================================================
+ESTIMACION DE FALSOS POSITIVOS (analisis documentado SCRUM-23)
+======================================================================
+  email                     < 3%
+  telefono                  ~18%
+  ipv4                      ~42%
+  cedula                    > 65%
+  credenciales_url          ~12%
+======================================================================
+
+[OK] Deteccion de PII (Regex) completado en 34.79 s.
+
+----------------------------------------------------------------------
+MODULO: Scorecard de Integridad (SCRUM-24)
+----------------------------------------------------------------------
+======================================================================
+SCORECARD DE INTEGRIDAD TECNICA - SCRUM-24
+======================================================================
+[INFO] Cargando dataset final (con PII y toxicidad)...
+       Documentos: 33289
+[INFO] Calculando metricas de integridad...
+  MI-01 Duplicados : 5.06%
+  MI-02 PII        : 32.90%
+  MI-03 Toxicidad  : 0.0002 (promedio)
+  MI-04 Limpios    : 99.52%
+
+======================================================================
+SCORECARD GENERADO
+======================================================================
+Run    : test-nuevo
+Archivo: data\runs\test-nuevo\scorecards\scorecard_20260517_212758.json
+
+RECOMENDACIONES:
+  1. DUPLICACION CONTROLADA: Dentro del limite recomendado.
+  2. PII DETECTADA: 32.9% de documentos contienen posibles datos personales. Aplicar ofuscacion o revision manual antes del uso.
+  3. TOXICIDAD ELEVADA: 5.5% de documentos superan el umbral. Filtrar antes del entrenamiento.
+  4. CALIDAD ESTRUCTURAL ADECUADA: El descarte esta dentro del rango normal.
+======================================================================
+
+[OK] Scorecard de Integridad completado en 0.28 s.
+
+
+  Modulos completados: 6/6
+
+[INFO] Pipeline completado exitosamente.
+[INFO] Resultados guardados en: data\runs\test-nuevo
+
+======================================================================
+ARCHIVOS GENERADOS
+======================================================================
+  [OK] data\runs\test-nuevo\muestra.parquet  <- Dataset columnar (SCRUM-19)
+  [OK] data\runs\test-nuevo\metadatos_ingesta.json  <- Metadatos de procedencia (SCRUM-19)
+  [OK] data\runs\test-nuevo\muestra_depurada.parquet  <- Dataset depurado (SCRUM-21)
+  [OK] data\runs\test-nuevo\duplicados_encontrados.json  <- Pares duplicados (SCRUM-20)
+  [OK] data\runs\test-nuevo\muestra_con_toxicidad.parquet  <- Dataset con toxicidad (SCRUM-22)
+  [OK] data\runs\test-nuevo\muestra_con_pii.parquet  <- Dataset con PII (SCRUM-23)
+  [OK] data\runs\test-nuevo\scorecards\scorecard_20260517_212758.json  <- Scorecard
+
+======================================================================
+LATENCIAS POR MODULO
+======================================================================
+  Ingesta                                    13.02 s
+  Filtros Heuristicos                        2.53 s
+  Deduplicacion (MinHash + LSH)              781.53 s
+  Analisis de Toxicidad                      8.04 s
+  Deteccion de PII (Regex)                   34.79 s
+  Scorecard de Integridad                    0.28 s
+  TOTAL                                      840.19 s
+======================================================================

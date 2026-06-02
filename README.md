@@ -1,290 +1,235 @@
-# Evaluación de Integridad Técnica en Datos de Entrenamiento de LLMs
+# Evaluación de Integridad Técnica en Datos de Entrenamiento para LLMs
 
-Pipeline modular para auditar la calidad de corpus web (Common Crawl) antes
-del entrenamiento de Modelos de Lenguaje de Gran Escala (LLMs). Diseñado
-para funcionar en hardware local con recursos limitados (CPU estándar, 8-24 GB
-de RAM, GPU con 6-8 GB de VRAM).
+Pipeline modular de auditoría de calidad para datasets web destinados al preentrenamiento de Modelos de Lenguaje de Gran Escala (LLMs), con interfaz web fullstack.
 
-**Institución:** Colegio Mayor del Cauca – Ingeniería Informática  
-**Año:** 2026  
-**Autores:** Yeison Muñoz (PM), Fabian Hoyos (NLP), Andrés Torres (DE),
-Alex Santacruz (QA/TW)  
-**SCRUM-ID del proyecto:** EP-1 a EP-5, Sprints 1–9
+**Institución:** Institución Universitaria Colegio Mayor del Cauca — Ingeniería Informática  
+**Autores:** Yeison Muñoz · Fabián Hoyos · Juan Torres · Alex Santacruz  
+**Repositorio:** https://github.com/YeisonMunoz69/Integridad-Tecnica
 
+---
 
-## Tabla de contenidos
+## Resumen del Proyecto
 
-- [Descripción general](#descripción-general)
-- [Arquitectura del pipeline](#arquitectura-del-pipeline)
-- [Estructura de directorios](#estructura-de-directorios)
-- [Requisitos del sistema](#requisitos-del-sistema)
-- [Instalación](#instalación)
-- [Uso rápido](#uso-rápido)
-- [Módulos del pipeline](#módulos-del-pipeline)
-- [Métricas de integridad (Scorecard)](#métricas-de-integridad-scorecard)
-- [Dataset de prueba](#dataset-de-prueba)
-- [Notas de diseño](#notas-de-diseño)
-- [Estado del proyecto](#estado-del-proyecto)
-- [Licencia](#licencia)
+Los modelos de lenguaje de gran escala (LLM) se preentrenan sobre corpus masivos extraídos de la web. Sin embargo, los pipelines de curación industriales (ej. C4, RefinedWeb) requieren infraestructura distribuida con GPU de alta memoria (80 GB VRAM+), haciéndolos inaccesibles para entornos académicos.
 
+Este proyecto presenta un **pipeline modular de evaluación de integridad técnica** ejecutable en hardware académico sin GPU dedicada. Implementa enfoques heurísticos (MinHash+LSH, diccionarios ponderados, expresiones regulares) para detectar problemas críticos como duplicación masiva, información personal (PII) y toxicidad en corpus web como Common Crawl. Adicionalmente, cuenta con una interfaz web fullstack (FastAPI + React) para la orquestación y monitoreo sin necesidad de interactuar con la terminal.
 
-## Descripción general
+---
 
-Los Modelos de Lenguaje de Gran Escala (LLMs) se entrenan con datos masivos
-extraídos de la web. Estos datos contienen vulnerabilidades críticas:
-* **Redundancia extrema:** Hasta el 50 % de los documentos pueden ser duplicados.
-* **Información personal (PII):** Correos, teléfonos, cédulas expuestas.
-* **Contenido tóxico:** Lenguaje ofensivo o discurso de odio.
-* **Ruido estructural:** Fragmentos HTML, registros incompletos, código basura.
+## Inicio rápido
 
-Este proyecto ofrece un **pipeline heurístico ligero** que evalúa la integridad
-técnica de un corpus **antes** de entrenar un modelo, permitiendo a
-investigadores con hardware limitado tomar decisiones informadas sobre la
-calidad de sus datos.
+### 1. Prerrequisitos
 
-### ¿Por qué un MVP con 1-5 GB de muestra?
+| Herramienta | Versión mínima | Verificar con |
+|-------------|:--------------:|---------------|
+| Python      | 3.11           | `python --version` |
+| Node.js     | 18             | `node --version` |
+| npm         | 9              | `npm --version` |
+| Git         | cualquiera     | `git --version` |
 
-El proyecto académico completo requeriría procesar **terabytes** de Common Crawl.
-En un entorno universitario con una GPU de 8 GB de VRAM y un cronograma de
-16 semanas, eso es inviable. **Delimitar el alcance a una muestra representativa
-de 1-5 GB fue una decisión estratégica de adaptación (tailoring)** para hacer el
-proyecto alcanzable y demostrable.
-
-
-## Arquitectura del pipeline
-┌─────────────────────────────────────────────────────┐
-│ DOCKER (opcional)                                   │
-│ ┌──────────┐ ┌──────────┐ ┌───────────┐ ┌───────┐   │
-│ │ INGESTA  │→│DEPURACIÓN│→│ SEMÁNTICA │→│REPORTE│   │
-│ │          │ │          │ │           │ │       │   │
-│ │ JSONL →  │ │ MinHash  │ │ Toxicidad │ │  JSON │   │
-│ │ Parquet  │ │ + LSH    │ │ PII regex │ │ Score-│   │
-│ │          │ │  Filtros │ │           │ │  card │   │
-│ └──────────┘ └──────────┘ └───────────┘ └───────┘   │
-└─────────────────────────────────────────────────────┘
-
-1. **Ingesta:** Lee archivos JSONL por chunks. Limpia HTML residual, valida
-   esquema y convierte a formato columnar Apache Parquet.
-2. **Depuración:** Aplica filtros heurísticos (ratio HTML, longitud mínima) y
-   deduplicación difusa con MinHash + Locality-Sensitive Hashing.
-3. **Semántica:** Calcula score de toxicidad con diccionario ponderado
-   (200+ términos). Detecta PII con 5 patrones regex.
-4. **Reporte:** Consolida todo en un Scorecard JSON con 4 métricas clave.
-
-
-## Estructura de directorios
-codigo/
-├── data/ ← Datasets generados (no versionar)
-│ ├── muestra.jsonl ← Dataset de prueba (52 registros)
-│ ├── muestra.parquet ← Tras ingesta
-│ ├── muestra_depurada.parquet ← Tras filtros heurísticos
-│ ├── muestra_con_toxicidad.parquet ← Tras análisis de toxicidad
-│ ├── muestra_con_pii.parquet ← Tras detección de PII
-│ ├── duplicados_encontrados.json← Pares duplicados
-│ └── metadatos_ingesta.json ← Procedencia de la muestra
-├── toxicidad_dic.json ← Diccionario de toxicidad (200+ términos)
-├── requirements_llm_data.txt ← Dependencias Python
-├── pipeline_ingesta.py ← Módulo 1
-├── limpieza_heuristica.py ← Módulo 2
-├── minhash_dedup.py ← Módulo 3
-├── toxicidad.py ← Módulo 4
-├── deteccion_pii.py ← Módulo 5
-├── scorecard.py ← Módulo 6
-├── pipeline.py ← Script maestro
-├── scorecard_*.json ← Scorecard generado
-└── README.md ← Este archivo
-
-
-
-## Requisitos del sistema
-
-| Componente          | Mínimo                       | Recomendado           |
-|---------------------|------------------------------|-----------------------|
-| Sistema operativo   | Windows 10/11, Ubuntu 22.04+ | Ubuntu 24.04 LTS      |
-| RAM                 | 8 GB                         | 16-32 GB              |
-| Disco               | 2 GB libres                  | SSD NVMe              |
-| Python              | 3.10+                        | 3.11                  |
-| GPU (opcional)      | No requerida para MVP        | NVIDIA con CUDA 12.6+ |
-
-
-## Instalación
-
-### 1. Clonar el repositorio
+### 2. Clonar el repositorio
 
 ```bash
-git clone https://github.com/usuario/llm-data-integrity.git
-cd llm-data-integrity/codigo
+git clone https://github.com/YeisonMunoz69/Integridad-Tecnica.git
+cd Integridad-Tecnica
 ```
 
-### 2. Crear entorno virtual (recomendado)
+### 3. Configurar el entorno Python
 
 ```bash
-python -m venv venv
-```
+# Crear entorno virtual
+python -m venv .venv
 
-#### En Windows
+# Activar (Windows)
+.venv\Scripts\activate
 
-```powershell
-venv\Scripts\activate
-```
+# Activar (macOS / Linux)
+source .venv/bin/activate
 
-#### En Linux/Mac
-
-```bash
-source venv/bin/activate
-```
-
-### 3. Instalar dependencias
-
-```bash
+# Instalar dependencias del pipeline
 pip install -r requirements_llm_data.txt
+
+# Instalar dependencias del backend (API REST)
+pip install fastapi "uvicorn[standard]" pydantic-settings python-multipart psutil
 ```
 
-### 4. Verificar instalación
+### 4. Instalar dependencias del frontend
 
 ```bash
-python -c "import pandas, pyarrow, datasketch; print('OK')"
+cd frontend
+npm install
+cd ..
 ```
 
+### 5. Lanzar el sistema
 
-## Uso rápido
+Necesitas **dos terminales abiertas** con el entorno virtual activado en ambas.
 
-### Ejecutar el pipeline completo
+**Terminal 1 — Backend:**
+```bash
+uvicorn backend.app.main:app --reload
+```
+> API en `http://localhost:8000`  
+> Documentación interactiva (Swagger): `http://localhost:8000/docs`
+
+**Terminal 2 — Frontend:**
+```bash
+cd frontend
+npm run dev
+```
+> Interfaz web en `http://localhost:5173`
+
+### 6. Ejecutar el primer análisis
+
+1. Abre `http://localhost:5173` en el navegador.
+2. Selecciona **"Usar muestra incluida"** — procesa los 54 documentos de desarrollo en segundos, sin necesidad de descargar nada.
+3. Asigna un nombre al run (ej: `prueba-inicial`) y haz clic en **Iniciar análisis**.
+4. Observa el progreso módulo por módulo y consulta el scorecard al finalizar.
+
+---
+
+## Usar la muestra real de Common Crawl (opcional)
+
+La muestra de Common Crawl de 33,451 documentos (199.3 MB) no está incluida en el repositorio por su tamaño. Para descargarla de forma automatizada:
 
 ```bash
+python -m scripts.descargar_common_crawl
+```
+
+El archivo se guarda en `data/muestra_cc.jsonl`. A partir de ese momento, la opción **"Usar muestra incluida"** en la interfaz lo detecta y lo procesará automáticamente.
+
+> **Tiempo estimado de descarga:** ~5 min (102 MB comprimidos de AWS desde Common Crawl).  
+> **Tiempo de procesamiento:** ~14 min en hardware académico sin GPU dedicada con escalabilidad lineal observada.
+
+---
+
+## Uso por línea de comandos
+
+El pipeline también funciona directamente desde terminal, sin necesidad de levantar el backend ni el frontend:
+
+```bash
+# Menú interactivo (selección de fuente paso a paso)
 python pipeline.py
+
+# Muestra incluida, run con nombre específico
+python pipeline.py --fuente incluida --nombre mi-run
+
+# Dataset propio (JSONL, CSV o Parquet — debe tener columna 'texto')
+python pipeline.py --fuente personalizado --ruta data/mi_dataset.jsonl --nombre analisis-1
+
+# Descargar muestra de Common Crawl y procesar en un solo paso
+python pipeline.py --fuente descargar --nombre cc-2024
 ```
 
-Esto ejecutará secuencialmente los 6 módulos y generará:
+Los resultados se guardan en `data/runs/<nombre>/` con todos los artefactos JSON y el scorecard.
 
-- Archivos Parquet intermedios en `data/`
-- Un Scorecard JSON (`scorecard_YYYYMMDD_HHMMSS.json`)
+---
 
-### Ejecutar un módulo específico
+## ¿Qué evalúa el pipeline?
 
-```bash
-python pipeline_ingesta.py       # Solo ingesta
-python limpieza_heuristica.py    # Solo filtros
-python minhash_dedup.py          # Solo deduplicación
-python toxicidad.py              # Solo toxicidad
-python deteccion_pii.py          # Solo PII
-python scorecard.py              # Solo scorecard
+El pipeline se compone de seis módulos secuenciales que cubren las principales dimensiones de integridad técnica según el marco conceptual en investigación. Su uso reduce riesgos críticos como la contaminación de datos (data poisoning), el sesgo por sobrerepresentación, memorización de información sensible y propagación de toxicidad.
+
+| # | Módulo | Función | Limitaciones documentadas | Artefacto generado |
+|---|--------|---------|-------------------------|-------------------|
+| 1 | **Ingesta** | Convierte JSONL / CSV / Parquet → columnar Parquet con cálculo de SHA-256 por archivo para trazabilidad. | Solo soporta archivos locales en un solo nodo. | `muestra.parquet`, `metadatos_ingesta.json` |
+| 2 | **Filtros heurísticos** | Elimina HTML residual, documentos demasiado cortos y campos vacíos. | Las heurísticas de línea son deterministas y carecen de contexto semántico. | `muestra_depurada.parquet` |
+| 3 | **Deduplicación MinHash+LSH** | Detecta cuasi-duplicados con similitud de Jaccard ≥ 0.80 para evitar sobrerepresentación. | No realiza deduplicación semántica (requeriría GPU/Embeddings). | `duplicados_encontrados.json` |
+| 4 | **Toxicidad** | Score probabilístico usando diccionario ponderado de 208 términos (ES/EN/PT/FR), normalizado por número de tokens. | No detecta toxicidad implícita, sesgos sutiles, ironía ni eufemismos. | columna `score_toxicidad` en Parquet |
+| 5 | **Detección de PII** | Detección mediante expresiones regulares para emails (RFC 5322), teléfonos, IPs, cédulas y credenciales en URL. | No usa NER profundo, por lo que asume una tasa conocida de falsos positivos/negativos. | columna `pii_detectada` + texto redactado |
+| 6 | **Scorecard** | Consolida las métricas anteriores bajo umbrales de alerta (OK/ALERTA/CRÍTICO). | Ninguna, es módulo de unificación. | `scorecards/scorecard_*.json` |
+
+### Métricas de integridad
+
+| ID | Métrica | Umbral de alerta | Método |
+|----|---------|:----------------:|--------|
+| MI-01 | Ratio de duplicados | > 10 % | MinHash + LSH (Jaccard ≥ 0.80) |
+| MI-02 | % documentos con PII | > 2 % | 5 patrones regex |
+| MI-03 | Score de toxicidad promedio | > 0.001 | Diccionario ponderado 208 términos |
+| MI-04 | % registros estructuralmente limpios | < 95 % | Filtros heurísticos |
+
+---
+
+## Resultados de referencia
+
+La prueba de ejecución principal se corrió sobre un subconjunto real **CC-MAIN-2024-10** (33,451 documentos, 199.3 MB, hash SHA-256: `d1260c04...`). Las métricas obtenidas confirmaron la viabilidad de uso en hardware de consumo sin GPU dedicada.
+
+| Métrica de Integridad | Valor Obtenido | Estado en Scorecard |
+|-----------------------|:--------------:|:-------------------:|
+| **MI-01** (Ratio Duplicados) | 5.06 % | **OK** |
+| **MI-02** (% Documentos con PII) | 32.9 % | **ALERTA** |
+| **MI-03** (Toxicidad Promedio) | 0.000224 | **OK** |
+| **MI-04** (% Limpieza Estructural) | 99.52 % | **OK** |
+| **Rendimiento** (Tiempo total) | 840 s (~14 min) | — |
+
+*El estado de ALERTA para la métrica PII evidencia que los sets web no filtrados contienen grandes volúmenes de datos personales que representan un riesgo importante si se utilizan crudos para entrenar LLMs (riesgo de memorización).*
+
+---
+
+## Arquitectura del Sistema
+
+El proyecto fue diseñado aplicando metodologías de arquitectura C4, transicionando desde una aproximación teórica a un sistema modular escalable:
+
+- **Frontend (SPA):** Desarrollado en React 19 + Vite 6 para el consumo visual de métricas, permitiendo ejecución de runs y visualizaciones diff (ej. texto limpio vs. texto con PII redactada).
+- **Backend (API REST):** FastAPI expone los endpoints de ejecución sin bloqueo y provee websockets para emitir progreso de la auditoría en tiempo real.
+- **Pipeline Data (Python):** Capa de analítica central (`src/`) soportada por Apache Parquet para almacenamiento columnar, Snappy para compresión, y `datasketch` para los conjuntos de LSH en la deduplicación concurrente.
+
+---
+
+## Estructura del proyecto
+
+```
+Integridad-Tecnica/
+├── pipeline.py                  ← Entry point del pipeline (CLI + invocado por backend)
+├── toxicidad_dic.json           ← Diccionario de toxicidad (208 términos)
+├── requirements_llm_data.txt    ← Dependencias del pipeline
+│
+├── src/                         ← Módulos del pipeline
+│   ├── config.py                ← Fuente única de verdad (umbrales, rutas, parámetros)
+│   ├── ingestion.py
+│   ├── cleaning.py
+│   ├── deduplication.py
+│   ├── toxicity.py
+│   ├── pii_detection.py
+│   ├── scorecard.py
+│   └── utils/
+│
+├── backend/                     ← API REST (FastAPI + Uvicorn)
+│   └── app/
+│       ├── main.py
+│       ├── config.py
+│       ├── routers/             ← pipeline, system, health, websocket
+│       ├── services/
+│       ├── infrastructure/      ← Ejecución no bloqueante (threading + subprocess)
+│       └── models/              ← Schemas Pydantic v2
+│
+├── frontend/                    ← Interfaz web (React 19 + Vite 6)
+│   └── src/
+│       ├── pages/               ← Landing, DemoSetup, PipelineRun, Dashboard, DiffView
+│       ├── components/
+│       ├── context/
+│       └── services/
+│
+├── scripts/
+│   └── descargar_common_crawl.py
+│
+└── data/
+    ├── muestra.jsonl            ← Muestra de desarrollo (54 docs, incluida en el repo)
+    ├── muestra_cc.jsonl         ← [no incluida] Muestra CC real (199 MB — ver paso 6)
+    └── runs/                    ← Artefactos por run (scorecards, latencias, logs)
 ```
 
-### Ver ayuda
+---
 
-```bash
-python pipeline.py --help
-python minhash_dedup.py --help
-```
+## Stack tecnológico
 
+| Capa | Tecnología |
+|------|-----------|
+| Pipeline | Python 3.11+, pandas, pyarrow, datasketch |
+| Backend | FastAPI, Uvicorn, Pydantic v2 |
+| Frontend | React 19, Vite 6, React Router 7 |
+| Formato de datos | Apache Parquet (Snappy), JSON |
+| Control de versiones | Git + GitHub |
 
-## Módulos del pipeline
+---
 
-1. `pipeline_ingesta.py` (SCRUM-19)
-   - Lee `data/muestra.jsonl`, limpia HTML básico y genera `data/muestra.parquet` en formato columnar.
-
-2. `limpieza_heuristica.py` (SCRUM-21)
-   - Aplica tres filtros de calidad:
-     - Ratio HTML/texto > 0.3 → descartar
-     - Longitud de texto < 100 caracteres → descartar
-     - Campo de texto ausente o vacío → descartar
-
-3. `minhash_dedup.py` (SCRUM-20)
-   - Detecta documentos cuasi-duplicados usando:
-     - Shingling de 5 caracteres
-     - 128 funciones hash MinHash
-     - LSH con umbral Jaccard ≥ 0.8
-     - 16 bandas × 8 filas
-
-4. `toxicidad.py` (SCRUM-22)
-   - Calcula score de toxicidad para cada documento usando un diccionario ponderado con 200+ términos en español e inglés.
-   - Score normalizado por longitud.
-
-5. `deteccion_pii.py` (SCRUM-23)
-   - Aplica 5 patrones regex para detectar:
-     - Correos electrónicos
-     - Teléfonos colombianos
-     - Direcciones IPv4
-     - Cédulas de ciudadanía
-     - Credenciales en URLs
-
-6. `scorecard.py` (SCRUM-24)
-   - Genera un JSON consolidado con las 4 métricas de integridad y recomendaciones automáticas basadas en umbrales configurables.
-
-
-## Métricas de integridad (Scorecard)
-
-| ID     | Métrica                       | Método             | Umbral de alerta                    |
-|--------|-------------------------------|--------------------|-------------------------------------|
-| MI-01  | Ratio de duplicados           | MinHash + LSH      | > 10%                               |
-| MI-02  | % documentos con PII          | Regex (5 patrones) | > 2%                                |
-| MI-03  | Toxicidad                     | Diccionario        | > 5% docs con score > 0.5           |
-| MI-04  | % registros limpios           | Filtros heurísticos | < 80%                             |
-
-El Scorecard incluye recomendaciones automáticas para cada métrica según si
-supera o no los umbrales.
-
-
-## Dataset de prueba
-
-El archivo `data/muestra.jsonl` contiene 52 registros de ejemplo con diferentes características:
-
-- Textos normales de varias temáticas
-- Documentos con HTML residual
-- Documentos cuasi-duplicados
-- Correos electrónicos y teléfonos colombianos
-- Textos con distintos niveles de toxicidad
-
-Puedes reemplazarlo con cualquier archivo JSONL que tenga al menos un campo
-`texto` con el contenido del documento.
-
-
-## Notas de diseño
-
-### ¿Por qué MinHash y no embeddings semánticos?
-
-Los embeddings (BERT, Sentence-Transformers) producen resultados más precisos, pero:
-
-- Requieren cargar modelos de cientos de MB en RAM/VRAM.
-- Procesar millones de documentos con embeddings es inviable en una GPU de 8 GB.
-
-MinHash + LSH ofrece un balance excelente entre precisión y eficiencia.
-
-### ¿Por qué regex y no modelos NER para PII?
-
-Las expresiones regulares son inmediatas, no requieren GPU y son transparentes (se puede auditar cada patrón).
-
-Los falsos positivos están documentados como hallazgo técnico.
-
-La evolución planificada del proyecto es integrar Microsoft Presidio con modelos NER ligeros.
-
-
-## Gestión de memoria
-
-Todos los módulos procesan por chunks (lotes) para mantener la RAM plana (~1.5-2.5 GB).
-
-El formato Parquet permite mapeo de memoria (`memory_map`) y evita cargar todo el dataset simultáneamente.
-
-
-## Estado del proyecto
-
-| Sprint | Épica                                          | Estado                    |
-|--------|------------------------------------------------|---------------------------|
-| 1-2    | EP-1: Planificación y Cimientos                | ✅ Completado             |
-| 3      | EP-2: Diseño de Arquitectura                   | ✅ Completado             |
-| 4      | EP-3: Pipeline (Ingesta)                       | ✅ Completado             |
-| 5      | EP-3: Pipeline (Depuración)                    | ✅ Completado             |
-| 6      | EP-3: Pipeline (Semántica)                     | 🔄 En progreso           |
-| 7      | EP-3: Pipeline (Integración E2E + Reportes)    | ⬜ Pendiente             |
-| 8      | EP-4: Validación y Pruebas                     | ⬜ Pendiente             |
-| 9      | EP-5: Cierre y Transferencia                   | ⬜ Pendiente             |
-
-Cierre proyectado: Mayo 24, 2026
-
-
-## Licencia
-
-Este proyecto es de uso académico. Consulte con los autores antes de
-redistribuir o modificar.
-
+*Colegio Mayor del Cauca — Ingeniería Informática, 2026*

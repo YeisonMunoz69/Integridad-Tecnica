@@ -1,0 +1,155 @@
+{
+  "parametros": {
+    "n_gramas": 5,
+    "num_perm": 64,
+    "umbral_jaccard": 0.8,
+    "bandas": 8,
+    "filas_por_banda": 8
+  },
+  "total_documentos": 798,
+  "total_duplicados": 28,
+  "porcentaje_duplicados": 3.51,
+  "nota": "",
+  "duplicados": [
+    {
+      "doc_a": 27,
+      "doc_b": 28,
+      "jaccard": 0.9219
+    },
+    {
+      "doc_a": 153,
+      "doc_b": 155,
+      "jaccard": 1.0
+    },
+    {
+      "doc_a": 159,
+      "doc_b": 160,
+      "jaccard": 0.8906
+    },
+    {
+      "doc_a": 165,
+      "doc_b": 166,
+      "jaccard": 1.0
+    },
+    {
+      "doc_a": 169,
+      "doc_b": 170,
+      "jaccard": 0.9062
+    },
+    {
+      "doc_a": 313,
+      "doc_b": 314,
+      "jaccard": 1.0
+    },
+    {
+      "doc_a": 315,
+      "doc_b": 316,
+      "jaccard": 1.0
+    },
+    {
+      "doc_a": 438,
+      "doc_b": 439,
+      "jaccard": 0.9531
+    },
+    {
+      "doc_a": 440,
+      "doc_b": 441,
+      "jaccard": 1.0
+    },
+    {
+      "doc_a": 468,
+      "doc_b": 469,
+      "jaccard": 0.9688
+    },
+    {
+      "doc_a": 480,
+      "doc_b": 481,
+      "jaccard": 1.0
+    },
+    {
+      "doc_a": 574,
+      "doc_b": 575,
+      "jaccard": 0.9844
+    },
+    {
+      "doc_a": 576,
+      "doc_b": 577,
+      "jaccard": 1.0
+    },
+    {
+      "doc_a": 578,
+      "doc_b": 579,
+      "jaccard": 1.0
+    },
+    {
+      "doc_a": 656,
+      "doc_b": 657,
+      "jaccard": 1.0
+    },
+    {
+      "doc_a": 704,
+      "doc_b": 705,
+      "jaccard": 1.0
+    },
+    {
+      "doc_a": 719,
+      "doc_b": 720,
+      "jaccard": 1.0
+    },
+    {
+      "doc_a": 736,
+      "doc_b": 737,
+      "jaccard": 1.0
+    },
+    {
+      "doc_a": 736,
+      "doc_b": 738,
+      "jaccard": 1.0
+    },
+    {
+      "doc_a": 736,
+      "doc_b": 739,
+      "jaccard": 1.0
+    },
+    {
+      "doc_a": 736,
+      "doc_b": 740,
+      "jaccard": 1.0
+    },
+    {
+      "doc_a": 737,
+      "doc_b": 738,
+      "jaccard": 1.0
+    },
+    {
+      "doc_a": 737,
+      "doc_b": 739,
+      "jaccard": 1.0
+    },
+    {
+      "doc_a": 737,
+      "doc_b": 740,
+      "jaccard": 1.0
+    },
+    {
+      "doc_a": 738,
+      "doc_b": 739,
+      "jaccard": 1.0
+    },
+    {
+      "doc_a": 738,
+      "doc_b": 740,
+      "jaccard": 1.0
+    },
+    {
+      "doc_a": 739,
+      "doc_b": 740,
+      "jaccard": 1.0
+    },
+    {
+      "doc_a": 773,
+      "doc_b": 774,
+      "jaccard": 0.8906
+    }
+  ]
+}

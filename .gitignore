@@ -1,0 +1,116 @@
+# =============================================================================
+# .gitignore — Proyecto: Evaluación de Integridad Técnica en LLMs
+# Colegio Mayor del Cauca — Ingeniería Informática
+# =============================================================================
+# Regla general: versionar código, lógica y evidencia pequeña.
+# Excluir: datos pesados regenerables, entornos y artefactos de build.
+# =============================================================================
+
+
+# ─── Python ───────────────────────────────────────────────────────────────────
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+*.pdb
+*.egg-info/
+*.egg
+dist/
+build/
+.Python
+
+
+# ─── Entornos virtuales ───────────────────────────────────────────────────────
+.venv/
+venv/
+env/
+ENV/
+
+
+# ─── Variables de entorno ──────────────────────────────────────────────────────
+.env
+.env.*
+!.env.example
+
+
+# ─── Datos de entrada — archivos pesados (regenerables con scripts/) ──────────
+
+# Archivo WET descargado de Common Crawl (~102 MB comprimido)
+data/descarga_cc.warc.wet.gz
+
+# Cualquier otro archivo WET/WARC
+data/*.warc.wet.gz
+data/*.warc.gz
+
+# Dataset JSONL generado por la descarga de Common Crawl (> 100 MB)
+# Para regenerar: python -m scripts.descargar_common_crawl
+data/muestra_cc.jsonl
+
+# Datasets JSONL grandes que el usuario pueda agregar
+# (muestra.jsonl de 54 registros SÍ se versiona — es la muestra de desarrollo)
+data/*_grande.jsonl
+data/*_cc_*.jsonl
+
+
+# ─── Datos intermedios — archivos Parquet generados por el pipeline ───────────
+# Para regenerar: python pipeline.py --fuente incluida --nombre <nombre>
+
+# Parquet en la raíz de data/ (generados por runs sin nombre)
+data/*.parquet
+
+# Parquet dentro de cada run (solo excluir parquets, no los JSON pequeños)
+data/runs/*/muestra*.parquet
+data/runs/*/*.parquet
+
+
+# ─── Lo que SÍ se versiona dentro de data/ ────────────────────────────────────
+# !data/muestra.jsonl              ← muestra ficticia de 54 docs (tests rápidos)
+# !data/scorecards/                ← scorecards históricos (evidencia académica)
+# !data/runs/*/scorecards/         ← scorecard de cada run
+# !data/runs/*/metadatos_ingesta.json
+# !data/runs/*/duplicados_encontrados.json
+# !data/runs/*/latencias_pipeline.json
+# !data/latencias_pipeline.json
+# !data/duplicados_encontrados.json
+# !data/metadatos_ingesta.json
+
+
+# ─── Reportes HTML ────────────────────────────────────────────────────────────
+# Los reportes HTML se regeneran con: python reporte_html.py
+# Se versiona el GENERADOR (reporte_html.py), no los reportes individuales
+reportes/*.html
+
+
+# ─── IDEs y editores ──────────────────────────────────────────────────────────
+.vscode/
+!.vscode/extensions.json
+!.vscode/settings.json.example
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+desktop.ini
+
+
+# ─── Frontend React/Next.js (sesiones futuras) ────────────────────────────────
+frontend/node_modules/
+frontend/.next/
+frontend/dist/
+frontend/build/
+frontend/.env.local
+frontend/.env.development.local
+frontend/.env.production.local
+
+
+# ─── Backend FastAPI (sesiones futuras) ───────────────────────────────────────
+backend/__pycache__/
+backend/.env
+backend/venv/
+
+
+# ─── Tests ────────────────────────────────────────────────────────────────────
+.pytest_cache/
+.coverage
+htmlcov/

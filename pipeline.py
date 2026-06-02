@@ -1,220 +1,291 @@
 """
-PIPELINE MAESTRO - Evaluación de Integridad Técnica en Datos de LLMs
-====================================================================
-Orquesta la ejecución secuencial de todos los módulos del proyecto:
-  1. pipeline_ingesta.py        -> data/muestra.parquet
-  2. limpieza_heuristica.py     -> data/muestra_depurada.parquet
-  3. minhash_dedup.py           -> data/duplicados_encontrados.json
-  4. toxicidad.py               -> data/muestra_con_toxicidad.parquet
-  5. deteccion_pii.py           -> data/muestra_con_pii.parquet
-  6. scorecard.py               -> scorecard_*.json
+pipeline.py — Entry point del pipeline de integridad tecnica.
+
+Responsabilidad: mostrar el menu de seleccion de fuente de datos,
+luego orquestar la ejecucion secuencial de los 6 modulos.
+
+Ninguna logica de negocio vive aqui — solo conecta modulos.
 
 Uso:
-    python pipeline.py           (ejecuta todo)
-    python pipeline.py --help    (muestra opciones)
-
-Entrada:
-    data/muestra.jsonl
-    toxicidad_dic.json
-
-Salida:
-    data/*.parquet
-    data/duplicados_encontrados.json
-    data/metadatos_ingesta.json
-    scorecard_*.json
+    python pipeline.py
+    python pipeline.py --clean    (limpia salidas anteriores primero)
+    python pipeline.py --fuente incluida     (sin menu interactivo)
+    python pipeline.py --fuente personalizado --ruta data/mi_dataset.csv
 """
-
+import argparse
 import sys
-import subprocess
+import time
 from pathlib import Path
 
+from src.config import settings
+from src.utils.io import guardar_json
 
-# ============================================================
-# CONFIGURACIÓN
-# ============================================================
-MODULOS = [
-    {
-        "nombre": "Ingesta (JSONL → Parquet)",
-        "script": "pipeline_ingesta.py",
-        "scrum": "SCRUM-19",
-        "entrada": "data/muestra.jsonl",
-        "salida": "data/muestra.parquet"
-    },
-    {
-        "nombre": "Filtros Heurísticos",
-        "script": "limpieza_heuristica.py",
-        "scrum": "SCRUM-21",
-        "entrada": "data/muestra.parquet",
-        "salida": "data/muestra_depurada.parquet"
-    },
-    {
-        "nombre": "Deduplicación (MinHash + LSH)",
-        "script": "minhash_dedup.py",
-        "scrum": "SCRUM-20",
-        "entrada": "data/muestra_depurada.parquet",
-        "salida": "data/duplicados_encontrados.json"
-    },
-    {
-        "nombre": "Análisis de Toxicidad",
-        "script": "toxicidad.py",
-        "scrum": "SCRUM-22",
-        "entrada": "data/muestra_depurada.parquet",
-        "salida": "data/muestra_con_toxicidad.parquet"
-    },
-    {
-        "nombre": "Detección de PII (Regex)",
-        "script": "deteccion_pii.py",
-        "scrum": "SCRUM-23",
-        "entrada": "data/muestra_con_toxicidad.parquet",
-        "salida": "data/muestra_con_pii.parquet"
-    },
-    {
-        "nombre": "Scorecard de Integridad",
-        "script": "scorecard.py",
-        "scrum": "SCRUM-24",
-        "entrada": "data/duplicados_encontrados.json + "
-                   "data/muestra_con_pii.parquet",
-        "salida": "scorecard_*.json"
-    }
+# Modulos del pipeline en src/
+from src.ingestion import ejecutar_ingesta
+from src.cleaning import ejecutar_limpieza
+from src.deduplication import ejecutar_deduplicacion
+from src.toxicity import ejecutar_analisis_toxicidad
+from src.pii_detection import ejecutar_deteccion_pii
+from src.scorecard import generar_scorecard
+
+
+# ─── Configuracion ────────────────────────────────────────────────────────────
+
+PASOS_ANALISIS = [
+    ("Filtros Heuristicos",           "SCRUM-21", ejecutar_limpieza),
+    ("Deduplicacion (MinHash + LSH)", "SCRUM-20", ejecutar_deduplicacion),
+    ("Analisis de Toxicidad",         "SCRUM-22", ejecutar_analisis_toxicidad),
+    ("Deteccion de PII (Regex)",      "SCRUM-23", ejecutar_deteccion_pii),
+    ("Scorecard de Integridad",       "SCRUM-24", generar_scorecard),
 ]
 
 
-# ============================================================
-# FUNCIONES AUXILIARES
-# ============================================================
+# ─── Menu interactivo ─────────────────────────────────────────────────────────
 
-def verificar_entorno():
-    """Comprueba que los archivos necesarios existen."""
-    print("[INFO] Verificando entorno...")
+def mostrar_menu_bienvenida() -> tuple[str, Path | None]:
+    """
+    Muestra el menu de seleccion de fuente de datos.
 
-    # Verificar que existe el directorio data
-    Path("data").mkdir(parents=True, exist_ok=True)
-
-    # Verificar muestra de entrada
-    if not Path("data/muestra.jsonl").exists():
-        print("       ADVERTENCIA: data/muestra.jsonl no encontrado.")
-        print("       El pipeline de ingesta fallará si no existe.")
-    else:
-        print("       ✓ data/muestra.jsonl encontrado")
-
-    # Verificar diccionario de toxicidad
-    if not Path("toxicidad_dic.json").exists():
-        print("       ADVERTENCIA: toxicidad_dic.json no encontrado.")
-        print("       El módulo de toxicidad fallará si no existe.")
-    else:
-        print("       ✓ toxicidad_dic.json encontrado")
-
+    Returns:
+        Tupla (fuente, ruta_personalizada):
+          fuente = 'incluida' | 'descargar' | 'personalizado'
+          ruta_personalizada = Path si fuente='personalizado', None en otro caso
+    """
+    print()
+    print("=" * 66)
+    print("  PIPELINE DE EVALUACION DE INTEGRIDAD TECNICA EN DATOS DE LLMs")
+    print("  Colegio Mayor del Cauca — Ingenieria Informatica")
+    print("=" * 66)
+    print()
+    print("  Seleccione la fuente de datos:")
+    print()
+    print("  [1] Usar muestra incluida (~500 MB de Common Crawl real)")
+    print(f"      -> Archivo: {settings.rutas.muestra_jsonl}")
+    print()
+    print("  [2] Descargar muestra de Common Crawl (~150 MB comprimido)")
+    print("      ADVERTENCIA: Requiere internet. Puede demorar varios")
+    print("      minutos. Muestras >1 GB aumentan significativamente")
+    print("      el consumo de RAM y tiempo de procesamiento.")
+    print()
+    print("  [3] Usar su propio dataset")
+    print("      Formatos soportados: JSONL, CSV, Parquet")
+    print("      Requisito: columna 'texto' (y opcionalmente 'url')")
+    print()
+    print("  [0] Salir")
     print()
 
+    while True:
+        opcion = input("  Opcion: ").strip()
 
-def ejecutar_modulo(modulo: dict) -> bool:
-    """Ejecuta un módulo del pipeline y devuelve True si tuvo éxito."""
-    print("-" * 70)
-    print(f"MÓDULO: {modulo['nombre']} ({modulo['scrum']})")
-    print(f"  Script  : {modulo['script']}")
-    print(f"  Entrada : {modulo['entrada']}")
-    print(f"  Salida  : {modulo['salida']}")
-    print("-" * 70)
+        if opcion == "0":
+            print("  Saliendo...")
+            sys.exit(0)
 
-    resultado = subprocess.run(
-        [sys.executable, modulo['script']],
-        capture_output=False,
-        text=True
-    )
+        elif opcion == "1":
+            if not settings.rutas.muestra_jsonl.exists():
+                print(f"\n  [!] No se encontro {settings.rutas.muestra_jsonl}.")
+                print("      Ejecute la opcion [2] para descargar primero.\n")
+                continue
+            return "incluida", None
 
-    print()
-    if resultado.returncode == 0:
-        print(f"[OK] {modulo['nombre']} completado exitosamente.")
-    else:
-        print(f"[ERROR] {modulo['nombre']} falló (código {resultado.returncode}).")
-        print("        Revisa la salida anterior para diagnosticar el error.")
+        elif opcion == "2":
+            return "descargar", None
 
-    return resultado.returncode == 0
+        elif opcion == "3":
+            ruta_str = input("\n  Ingrese la ruta al archivo: ").strip().strip('"')
+            ruta = Path(ruta_str)
+            if not ruta.exists():
+                print(f"  [!] Archivo no encontrado: {ruta}\n")
+                continue
+            ext = ruta.suffix.lower()
+            if ext not in (".jsonl", ".json", ".csv", ".parquet"):
+                print("  [!] Formato no soportado. Use .jsonl, .csv o .parquet\n")
+                continue
+            return "personalizado", ruta
+
+        else:
+            print("  Opcion no valida. Ingrese 1, 2, 3 o 0.\n")
 
 
-def mostrar_resumen():
-    """Muestra un resumen de los archivos generados."""
-    print("=" * 70)
-    print("ARCHIVOS GENERADOS POR EL PIPELINE")
-    print("=" * 70)
-    archivos = [
-        ("data/muestra.parquet", "Dataset original en formato columnar"),
-        ("data/metadatos_ingesta.json", "Metadatos de procedencia (SCRUM-19)"),
-        ("data/muestra_depurada.parquet", "Dataset tras filtros heurísticos (SCRUM-21)"),
-        ("data/duplicados_encontrados.json", "Pares duplicados detectados (SCRUM-20)"),
-        ("data/muestra_con_toxicidad.parquet", "Dataset con scores de toxicidad (SCRUM-22)"),
-        ("data/muestra_con_pii.parquet", "Dataset con detección de PII (SCRUM-23)"),
-        ("scorecard_*.json", "Scorecard de Integridad Técnica (SCRUM-24)")
+# ─── Funciones de soporte ─────────────────────────────────────────────────────
+
+def _limpiar_salidas() -> None:
+    """Elimina archivos generados por ejecuciones anteriores."""
+    print("[CLEAN] Limpiando salidas anteriores...")
+    targets = [
+        settings.rutas.parquet_crudo, settings.rutas.parquet_depurado,
+        settings.rutas.parquet_toxicidad, settings.rutas.parquet_pii,
+        settings.rutas.metadatos_ingesta, settings.rutas.duplicados, settings.rutas.latencias,
     ]
-    for ruta, descripcion in archivos:
-        if '*' in ruta:
-            # Buscar archivos que coincidan con el patrón
-            matches = list(Path('.').glob(ruta))
-            if matches:
-                for m in matches:
-                    print(f"  ✓ {m}  ← {descripcion}")
-            else:
-                print(f"  ✗ {ruta}  ← {descripcion}")
-        else:
-            if Path(ruta).exists():
-                print(f"  ✓ {ruta}  ← {descripcion}")
-            else:
-                print(f"  ✗ {ruta}  ← {descripcion}")
+    for ruta in targets:
+        if ruta.exists():
+            ruta.unlink()
+            print(f"  Eliminado: {ruta}")
+    print()
+
+
+def _mostrar_resumen(latencias: dict[str, float], exitos: int, total: int) -> None:
+    """Muestra el resumen de archivos y latencias al final del pipeline."""
+    archivos = [
+        (settings.rutas.parquet_crudo,       "Dataset columnar (SCRUM-19)"),
+        (settings.rutas.metadatos_ingesta,   "Metadatos de procedencia (SCRUM-19)"),
+        (settings.rutas.parquet_depurado,    "Dataset depurado (SCRUM-21)"),
+        (settings.rutas.duplicados,          "Pares duplicados (SCRUM-20)"),
+        (settings.rutas.parquet_toxicidad,   "Dataset con toxicidad (SCRUM-22)"),
+        (settings.rutas.parquet_pii,         "Dataset con PII (SCRUM-23)"),
+    ]
+    print("\n" + "=" * 70)
+    print("ARCHIVOS GENERADOS")
+    print("=" * 70)
+    for ruta, desc in archivos:
+        estado = "[OK]" if ruta.exists() else "[X] "
+        print(f"  {estado} {ruta}  <- {desc}")
+    for sc in sorted(settings.rutas.dir_scorecards.glob("scorecard_*.json")):
+        print(f"  [OK] {sc}  <- Scorecard")
+
+    print("\n" + "=" * 70)
+    print("LATENCIAS POR MODULO")
+    print("=" * 70)
+    for nombre, dur in latencias.items():
+        print(f"  {nombre:<42} {dur:.2f} s")
+    print(f"  {'TOTAL':<42} {sum(latencias.values()):.2f} s")
     print("=" * 70)
 
 
-# ============================================================
-# FUNCIÓN PRINCIPAL
-# ============================================================
+# ─── Entry point ──────────────────────────────────────────────────────────────
 
-def ejecutar_pipeline():
-    """Ejecuta todos los módulos del pipeline en orden."""
+def ejecutar_pipeline(
+    fuente: str = "menu",
+    ruta_personalizada: Path | None = None,
+    limpiar: bool = False,
+    nombre_run: str | None = None,
+    limite_registros: int | None = None,
+) -> None:
+    """
+    Orquesta el pipeline completo.
 
+    Args:
+        fuente: 'menu' (interactivo) | 'incluida' | 'descargar' | 'personalizado'
+        ruta_personalizada: Ruta al dataset cuando fuente='personalizado'.
+        limpiar: Si True, elimina salidas anteriores antes de ejecutar.
+        limite_registros: Limite de registros a extraer del WET (solo para fuente='descargar').
+    """
+    from datetime import datetime
+    if nombre_run:
+        run_dir = settings.configurar_run(nombre_run)
+    else:
+        ts = datetime.now().strftime("%Y%m%d_%H%M%S")
+        run_dir = settings.configurar_run(f"run_{ts}")
+
+    print()
     print("=" * 70)
-    print("PIPELINE DE EVALUACIÓN DE INTEGRIDAD TÉCNICA")
-    print("Proyecto: LLM Data Integrity")
-    print("Institución: Colegio Mayor del Cauca")
+    print("  PIPELINE — Run: " + str(settings.run_activo))
+    print("  Carpeta: " + str(run_dir))
     print("=" * 70)
     print()
 
-    # Verificar entorno
-    verificar_entorno()
+    if limpiar:
+        _limpiar_salidas()
 
-    # Ejecutar módulos secuencialmente
-    modulos_exitosos = 0
-    modulos_fallidos = 0
+    # Paso 0: Seleccion de fuente
+    ruta_ingesta: Path | None = None
 
-    for modulo in MODULOS:
-        exito = ejecutar_modulo(modulo)
-        if exito:
-            modulos_exitosos += 1
-        else:
-            modulos_fallidos += 1
-            print("[INFO] Deteniendo el pipeline debido a un error.")
-            print("       Corrige el problema y vuelve a ejecutar.")
+    if fuente == "menu":
+        fuente, ruta_personalizada = mostrar_menu_bienvenida()
+        print()
+
+    if fuente == "descargar":
+        from scripts.descargar_common_crawl import descargar_muestra
+        print("[INFO] Descargando muestra de Common Crawl...", flush=True)
+        kwargs = {}
+        if limite_registros:
+            kwargs["limite"] = limite_registros
+        ruta_ingesta = descargar_muestra(**kwargs)
+
+    elif fuente == "personalizado":
+        ruta_ingesta = ruta_personalizada
+
+    else:  # incluida — usar la muestra de Common Crawl descargada
+        cc_path = settings.rutas.muestra_cc_jsonl
+        ruta_ingesta = cc_path if cc_path.exists() else settings.rutas.muestra_jsonl
+        if not cc_path.exists():
+            print(f"[WARN] {cc_path} no encontrado — usando muestra de desarrollo ({settings.rutas.muestra_jsonl})")
+
+    # Paso 1: Ingesta
+    print("-" * 70)
+    print("MODULO: Ingesta (JSONL/CSV/Parquet -> Parquet) (SCRUM-19)")
+    print("-" * 70)
+    latencias: dict[str, float] = {}
+    exitos = 0
+
+    t0 = time.time()
+    try:
+        ejecutar_ingesta(ruta_entrada=ruta_ingesta)
+        latencias["Ingesta"] = round(time.time() - t0, 2)
+        exitos += 1
+        print(f"\n[OK] Ingesta completada en {latencias['Ingesta']:.2f} s.\n")
+    except Exception as exc:
+        latencias["Ingesta"] = round(time.time() - t0, 2)
+        print(f"\n[X] Ingesta fallo: {exc}")
+        return
+
+    # Pasos 2-6: Modulos de analisis
+    for nombre, scrum, funcion in PASOS_ANALISIS:
+        print("-" * 70)
+        print(f"MODULO: {nombre} ({scrum})")
+        print("-" * 70)
+        t0 = time.time()
+        try:
+            funcion()
+            dur = round(time.time() - t0, 2)
+            latencias[nombre] = dur
+            exitos += 1
+            print(f"\n[OK] {nombre} completado en {dur:.2f} s.\n")
+        except Exception as exc:
+            latencias[nombre] = round(time.time() - t0, 2)
+            print(f"\n[X] {nombre} fallo: {exc}")
             break
 
-    # Resumen final
-    print("\n" + "=" * 70)
-    print("RESUMEN DE EJECUCIÓN")
-    print("=" * 70)
-    print(f"  Módulos completados : {modulos_exitosos}/{len(MODULOS)}")
-    if modulos_fallidos > 0:
-        print(f"  Módulos fallidos   : {modulos_fallidos}")
-    print()
-
-    if modulos_fallidos == 0:
-        print("[INFO] Pipeline completado exitosamente.")
-        mostrar_resumen()
-    else:
-        print("[WARN] El pipeline no se completó en su totalidad.")
+    # Guardar latencias y mostrar resumen
+    total_pasos = 1 + len(PASOS_ANALISIS)
+    guardar_json(
+        {"latencias": latencias, "total_s": round(sum(latencias.values()), 2)},
+        settings.rutas.latencias,
+    )
+    print(f"\n  Modulos completados: {exitos}/{total_pasos}")
+    if exitos == total_pasos:
+        print(f"\n[INFO] Pipeline completado exitosamente.")
+        print(f"[INFO] Resultados guardados en: {run_dir}")
+    _mostrar_resumen(latencias, exitos, total_pasos)
 
 
-# ============================================================
-# PUNTO DE ENTRADA
-# ============================================================
 if __name__ == "__main__":
-    if len(sys.argv) > 1 and sys.argv[1] in ["--help", "-h"]:
-        print(__doc__)
-    else:
-        ejecutar_pipeline()
+    parser = argparse.ArgumentParser(description="Pipeline de integridad tecnica en datos de LLMs")
+    parser.add_argument(
+        "--fuente",
+        choices=["menu", "incluida", "descargar", "personalizado"],
+        default="menu",
+        help="Fuente de datos (default: menu interactivo)",
+    )
+    parser.add_argument("--ruta", type=Path, default=None, help="Ruta al dataset personalizado")
+    parser.add_argument("--clean", action="store_true", help="Limpiar salidas anteriores")
+    parser.add_argument(
+        "--nombre",
+        type=str,
+        default=None,
+        help="Nombre del run (ej: 'cc_2024_español'). Si no se da, se genera con timestamp.",
+    )
+    parser.add_argument(
+        "--limite",
+        type=int,
+        default=None,
+        help="Limite de registros a extraer del WET (solo para fuente='descargar').",
+    )
+    args = parser.parse_args()
+    ejecutar_pipeline(
+        fuente=args.fuente,
+        ruta_personalizada=args.ruta,
+        limpiar=args.clean,
+        nombre_run=args.nombre,
+        limite_registros=args.limite,
+    )
