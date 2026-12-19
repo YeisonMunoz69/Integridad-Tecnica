@@ -9,6 +9,8 @@ REGLA: No importa nada de fastapi aqui.
 import re
 from datetime import datetime
 
+from src.alerts import evaluar_alertas
+
 from backend.app.config import settings
 from backend.app.infrastructure.pipeline_runner import (
     lanzar_pipeline_background,
@@ -37,18 +39,17 @@ def _sanitizar_nombre(nombre: str) -> str:
 
 def _construir_scorecard_resumen(sc: dict) -> ScorecardResumen:
     """Transforma el JSON del scorecard en el schema de respuesta."""
-    m = sc.get("metricas", {})
+    sc = evaluar_alertas(sc)
+    m = sc["metricas"]
 
     def _metrica(key: str, valor_key: str = "valor") -> MetricaIntegridad:
         bloque = m.get(key, {})
-        valor = bloque.get(valor_key, bloque.get("score_promedio", 0.0))
-        umbral = bloque.get("umbral_alerta", "N/A")
-        estado = "alerta" if bloque.get("pct_documentos_toxicos", 0) > 5 or valor > 30 else "ok"
         return MetricaIntegridad(
-            valor=valor,
+            valor=bloque.get(valor_key),
             unidad=bloque.get("unidad", ""),
-            umbral_alerta=umbral,
-            estado=estado,
+            umbral_alerta=bloque["umbral_alerta"],
+            estado=bloque["estado"],
+            recomendacion=bloque["recomendacion"],
             score_promedio=bloque.get("score_promedio"),
             pct_documentos_toxicos=bloque.get("pct_documentos_toxicos"),
             documentos_toxicos=bloque.get("documentos_toxicos"),

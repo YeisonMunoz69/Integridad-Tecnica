@@ -6,15 +6,7 @@ import BackButton from '../components/BackButton';
 import GlassRadioGroup from '../components/GlassRadioGroup';
 import MetricCard from '../components/MetricCard';
 import { listarRuns, obtenerRun, urlScorecardDescarga, urlDatasetDescarga, obtenerMetricasDetalle, obtenerEjemplosEliminados } from '../services/pipelineService';
-
-function calcStatus(metrica, valor) {
-  const umbrales = {
-    mi_01: 5, mi_02: 2, mi_03: 5, mi_04: 90,
-  };
-  if (metrica === 'mi_04') return valor >= umbrales.mi_04 ? 'ok' : valor >= 70 ? 'warn' : 'danger';
-  const u = umbrales[metrica];
-  return valor <= u ? 'ok' : valor <= u * 3 ? 'warn' : 'danger';
-}
+import { scorecardMetrics } from '../utils/scorecardMetrics';
 
 function RunCompare({ run1, run2 }) {
   if (!run1 || !run2) return null;
@@ -78,8 +70,13 @@ export default function Dashboard() {
   function cargarRun(runBasico) {
     setRunActivo(runBasico);   // muestra el nombre de inmediato
     setRunCompare(null);
+    setDetalle(null);
+    setEjemplos(null);
+    setShowEjemplos(false);
     obtenerRun(runBasico.nombre)
-      .then(runCompleto => setRunActivo(runCompleto))
+      .then(runCompleto => setRunActivo(actual =>
+        actual?.nombre === runBasico.nombre ? runCompleto : actual
+      ))
       .catch(() => {});        // fallback: se queda con los datos básicos de lista
   }
 
@@ -91,23 +88,23 @@ export default function Dashboard() {
       if (inicial) cargarRun(inicial);
       setLoading(false);
     }).catch(() => setLoading(false));
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [runParam]);
 
+  const nombreActivo = runActivo?.nombre;
   useEffect(() => {
-    if (!runActivo) return;
-    setDetalle(null);
-    setEjemplos(null);
-    setShowEjemplos(false);
-    obtenerMetricasDetalle(runActivo.nombre)
-      .then(setDetalle)
-      .catch(() => setDetalle(null));
-    obtenerEjemplosEliminados(runActivo.nombre)
-      .then(setEjemplos)
-      .catch(() => setEjemplos(null));
-  }, [runActivo?.nombre]);
+    if (!nombreActivo) return;
+    let vigente = true;
+    obtenerMetricasDetalle(nombreActivo)
+      .then(datos => { if (vigente) setDetalle(datos); })
+      .catch(() => { if (vigente) setDetalle(null); });
+    obtenerEjemplosEliminados(nombreActivo)
+      .then(datos => { if (vigente) setEjemplos(datos); })
+      .catch(() => { if (vigente) setEjemplos(null); });
+    return () => { vigente = false; };
+  }, [nombreActivo]);
 
   const sc = runActivo?.scorecard;
+  const metrics = scorecardMetrics(sc);
 
   return (
     <div style={{ minHeight: '100vh', padding: '8rem 2rem 4rem' }}>
@@ -176,33 +173,18 @@ export default function Dashboard() {
             {/* Métricas MI-01 a MI-04 */}
             {sc && (
               <div style={{
-                display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+                display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(235px, 100%), 1fr))',
                 gap: '1rem', marginBottom: '2rem',
               }}>
-                <MetricCard
-                  label="MI-01 · Duplicados"
-                  value={sc.mi_01_duplicados?.valor}
-                  unit="%" status={calcStatus('mi_01', sc.mi_01_duplicados?.valor)}
-                  detail={sc.mi_01_duplicados?.umbral_alerta}
-                />
-                <MetricCard
-                  label="MI-02 · PII Detectada"
-                  value={sc.mi_02_pii?.valor}
-                  unit="%" status={calcStatus('mi_02', sc.mi_02_pii?.valor)}
-                  detail={sc.mi_02_pii?.umbral_alerta}
-                />
-                <MetricCard
-                  label="MI-03 · Toxicidad"
-                  value={sc.mi_03_toxicidad?.score_promedio}
-                  unit="" status={calcStatus('mi_03', (sc.mi_03_toxicidad?.pct_documentos_toxicos ?? 0))}
-                  detail={`${sc.mi_03_toxicidad?.pct_documentos_toxicos?.toFixed(1) ?? '—'}% documentos tóxicos`}
-                />
-                <MetricCard
-                  label="MI-04 · Registros Limpios"
-                  value={sc.mi_04_limpios?.valor}
-                  unit="%" status={calcStatus('mi_04', sc.mi_04_limpios?.valor)}
-                  detail={`${sc.mi_04_limpios?.registros_originales ?? '—'} → ${sc.mi_04_limpios?.registros_finales ?? '—'} docs`}
-                />
+                {metrics.map(({ id, label, value, status, threshold }) => (
+                  <MetricCard
+                    key={id}
+                    label={`${id} · ${label}`}
+                    value={value}
+                    status={status}
+                    detail={threshold && `Alerta si ${threshold}`}
+                  />
+                ))}
               </div>
             )}
 
@@ -210,7 +192,7 @@ export default function Dashboard() {
             {detalle && (
               <div className="card" style={{ marginBottom: '2rem' }}>
                 <h3 style={{ fontFamily: 'var(--font-display)', fontSize: '1.1rem', fontWeight: 400, marginBottom: '1.5rem' }}>
-                  Desglose PII
+                  Detalle de los indicadores
                 </h3>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '1.5rem' }}>
 
@@ -243,7 +225,7 @@ export default function Dashboard() {
                       ))}
                       <div style={{ display: 'flex', justifyContent: 'space-between', paddingTop: '0.6rem', marginTop: '0.2rem' }}>
                         <span style={{ fontSize: '0.72rem', color: 'var(--text-dim)', textTransform: 'uppercase', letterSpacing: '0.08em' }}>Total docs con PII</span>
-                        <span style={{ fontFamily: 'var(--font-display)', fontSize: '1.1rem', color: detalle.pii.total > 0 ? 'var(--danger)' : 'var(--ok)' }}>
+                        <span style={{ fontFamily: 'var(--font-display)', fontSize: '1.1rem', color: sc?.mi_02_pii?.estado === 'alerta' ? 'var(--danger)' : 'var(--text)' }}>
                           {detalle.pii.total}
                         </span>
                       </div>
@@ -258,8 +240,8 @@ export default function Dashboard() {
                       </div>
                       {[
                         { label: 'Limpios (score = 0)',      val: detalle.toxicidad.distribucion.limpio,   color: 'var(--ok)' },
-                        { label: 'Leve (0–0.001)',           val: detalle.toxicidad.distribucion.leve,     color: 'var(--warn)' },
-                        { label: 'Moderado (0.001–0.01)',    val: detalle.toxicidad.distribucion.moderado, color: 'var(--warn)' },
+                        { label: `Leve (0 < valor ≤ ${detalle.toxicidad.referencia})`,           val: detalle.toxicidad.distribucion.leve,     color: 'var(--warn)' },
+                        { label: `Moderado (${detalle.toxicidad.referencia} < valor < 0.01)`,    val: detalle.toxicidad.distribucion.moderado, color: 'var(--warn)' },
                         { label: 'Alto (≥ 0.01)',            val: detalle.toxicidad.distribucion.alto,     color: 'var(--danger)' },
                       ].map(({ label, val, color }) => {
                         const total = Object.values(detalle.toxicidad.distribucion).reduce((a, b) => a + b, 0);
@@ -391,8 +373,7 @@ export default function Dashboard() {
                     </div>
                     {[
                       { l: 'Documentos', v: sc.mi_04_limpios?.registros_originales },
-                      { l: 'Con PII',    v: `~${((sc.mi_02_pii?.valor ?? 0) * (sc.mi_04_limpios?.registros_originales ?? 0) / 100).toFixed(0)} docs` },
-                      { l: 'Duplicados', v: `~${((sc.mi_01_duplicados?.valor ?? 0) * (sc.mi_04_limpios?.registros_originales ?? 0) / 100).toFixed(0)} pares` },
+                      { l: 'Descartados', v: sc.mi_04_limpios.registros_originales - sc.mi_04_limpios.registros_finales },
                     ].map(({ l, v }) => (
                       <div key={l} style={{ display: 'flex', justifyContent: 'space-between', padding: '0.4rem 0', borderBottom: '0.5px solid var(--border)' }}>
                         <span style={{ fontSize: '0.78rem', color: 'var(--text-dim)' }}>{l}</span>
@@ -422,11 +403,12 @@ export default function Dashboard() {
                     {[
                       { l: 'Documentos limpios', v: sc.mi_04_limpios?.registros_finales },
                       { l: 'Con PII marcada',    v: `${sc.mi_02_pii?.documentos_con_pii ?? '—'} docs` },
-                      { l: 'Tóxicos detectados', v: `${sc.mi_03_toxicidad?.documentos_toxicos ?? '—'} docs` },
+                      { l: 'Pares similares', v: sc.mi_01_duplicados?.pares_duplicados },
+                      { l: 'Textos sobre la referencia de MI-03', v: `${sc.mi_03_toxicidad?.pct_documentos_toxicos?.toFixed(2) ?? '—'}%` },
                     ].map(({ l, v }) => (
                       <div key={l} style={{ display: 'flex', justifyContent: 'space-between', padding: '0.4rem 0', borderBottom: '0.5px solid var(--border)' }}>
                         <span style={{ fontSize: '0.78rem', color: 'var(--text-dim)' }}>{l}</span>
-                        <span style={{ fontSize: '0.78rem', color: 'var(--ok)' }}>{v ?? '—'}</span>
+                        <span style={{ fontSize: '0.78rem', color: 'var(--text)' }}>{v ?? '—'}</span>
                       </div>
                     ))}
                   </div>
@@ -453,17 +435,15 @@ export default function Dashboard() {
                   Recomendaciones automáticas
                 </h3>
                 <ul style={{ listStyle: 'none', display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
-                  {sc.recomendaciones.map((r, i) => {
-                    const isAlerta = r.startsWith('ALTA') || r.startsWith('PII') || r.startsWith('TOXIC') || r.startsWith('BAJA');
-                    return (
-                      <li key={i} style={{ display: 'flex', gap: '0.75rem', alignItems: 'flex-start' }}>
-                        <span style={{ color: isAlerta ? 'var(--danger)' : 'var(--ok)', flexShrink: 0, marginTop: '0.1rem', display: 'flex' }}>
-                          {isAlerta ? <AlertTriangle size={14} strokeWidth={1.75} /> : <Check size={14} strokeWidth={2} />}
-                        </span>
-                        <span style={{ fontSize: '0.82rem', color: 'var(--text-dim)', lineHeight: 1.6 }}>{r}</span>
-                      </li>
-                    );
-                  })}
+                  {metrics.map(({ id, message, status }) => (
+                    <li key={id} style={{ display: 'flex', gap: '0.75rem', alignItems: 'baseline' }}>
+                      <span style={{ color: `var(--${status})`, display: 'flex', alignItems: 'center', gap: '0.4rem', flexShrink: 0 }}>
+                        {status === 'ok' ? <Check size={14} /> : <AlertTriangle size={14} />}
+                        {id}
+                      </span>
+                      <span style={{ fontSize: '0.88rem', lineHeight: 1.6 }}>{message}</span>
+                    </li>
+                  ))}
                 </ul>
               </div>
             )}

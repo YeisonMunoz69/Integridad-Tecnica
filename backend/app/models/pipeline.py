@@ -64,10 +64,11 @@ class EjecutarPipelineRequest(BaseModel):
 
 class MetricaIntegridad(BaseModel):
     """Snapshot de una metrica de integridad del scorecard."""
-    valor: float
+    valor: float | None
     unidad: str
     umbral_alerta: str
-    estado: str  # "ok" | "alerta"
+    estado: str  # "ok" | "alerta" | "sin_datos"
+    recomendacion: str
     # Campos extra del scorecard — opcionales según la métrica
     score_promedio: float | None = None
     pct_documentos_toxicos: float | None = None

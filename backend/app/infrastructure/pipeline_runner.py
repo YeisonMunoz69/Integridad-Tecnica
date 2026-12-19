@@ -21,6 +21,7 @@ import threading
 from pathlib import Path
 
 from backend.app.config import settings
+from src.config import settings as pipeline_settings
 
 _log = logging.getLogger("pipeline_runner")
 
@@ -393,7 +394,7 @@ def leer_diff_run(nombre: str, page: int = 1, per_page: int = 30, filtro: str = 
             else:
                 if pii_detectada:
                     razones.append("pii")
-                if score_tox >= 0.001:
+                if score_tox > pipeline_settings.scorecard.umbral_alerta_toxicidad:
                     razones.append("toxicidad")
                 if pos in dup_indices:
                     razones.append("duplicado")
@@ -522,12 +523,14 @@ def leer_metricas_detalle(nombre: str) -> dict | None:
                 pq.read_table(str(tox_path), columns=["score_toxicidad"])
                 .to_pandas()["score_toxicidad"]
             )
+            referencia = pipeline_settings.scorecard.umbral_alerta_toxicidad
             resultado["toxicidad"] = {
+                "referencia": referencia,
                 "score_promedio": round(float(scores.mean()), 6),
                 "distribucion": {
                     "limpio":   int((scores == 0).sum()),
-                    "leve":     int(((scores > 0) & (scores < 0.001)).sum()),
-                    "moderado": int(((scores >= 0.001) & (scores < 0.01)).sum()),
+                    "leve":     int(((scores > 0) & (scores <= referencia)).sum()),
+                    "moderado": int(((scores > referencia) & (scores < 0.01)).sum()),
                     "alto":     int((scores >= 0.01).sum()),
                 },
             }

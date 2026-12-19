@@ -13,6 +13,8 @@ from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, status
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel
 
+from src.alerts import evaluar_alertas
+from backend.app.infrastructure.pipeline_runner import leer_scorecard_run
 from backend.app.config import settings
 from backend.app.dependencies import get_pipeline_service
 from backend.app.models.pipeline import (
@@ -226,15 +228,11 @@ def descargar_dataset(nombre: str) -> FileResponse:
 @router.get("/runs/{nombre}/scorecard/download", summary="Descargar scorecard JSON de un run")
 def descargar_scorecard(nombre: str) -> JSONResponse:
     """Retorna el scorecard del run para descarga directa."""
-    sc_dir = settings.RUNS_DIR / nombre / "scorecards"
-    if not sc_dir.exists():
-        raise HTTPException(status_code=404, detail=f"Run '{nombre}' sin scorecard.")
-    archivos = sorted(sc_dir.glob("scorecard_*.json"))
-    if not archivos:
+    datos = leer_scorecard_run(nombre)
+    if datos is None:
         raise HTTPException(status_code=404, detail="Scorecard no encontrado.")
-    datos = json.loads(archivos[-1].read_text(encoding="utf-8"))
     return JSONResponse(
-        content=datos,
+        content=evaluar_alertas(datos),
         headers={"Content-Disposition": f'attachment; filename="scorecard_{nombre}.json"'},
     )
 

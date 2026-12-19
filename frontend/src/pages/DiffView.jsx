@@ -1,5 +1,5 @@
-import { useEffect, useState, useCallback } from 'react';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { useParams, useSearchParams } from 'react-router-dom';
 import {
   Mail, Phone, Globe, CreditCard, KeyRound,
   Copy, AlertTriangle, CheckCircle, XCircle,
@@ -79,7 +79,7 @@ function DiffInline({ original, limpio }) {
 const RAZON_META = {
   heuristica: { label: 'Filtro heurístico', color: 'var(--danger)', bg: 'rgba(239,68,68,0.12)' },
   pii:        { label: 'PII detectada',     color: 'rgba(234,179,8,0.9)', bg: 'rgba(234,179,8,0.10)' },
-  toxicidad:  { label: 'Tóxico',            color: 'rgba(234,179,8,0.9)', bg: 'rgba(234,179,8,0.10)' },
+  toxicidad:  { label: 'Sobre la referencia',            color: 'rgba(234,179,8,0.9)', bg: 'rgba(234,179,8,0.10)' },
   duplicado:  { label: 'Duplicado',         color: 'rgba(139,92,246,0.9)', bg: 'rgba(139,92,246,0.10)' },
 };
 
@@ -124,7 +124,6 @@ function DocCard({ doc }) {
 
   const isRemoved  = doc.estado === 'removido';
   const isFlagged  = !isRemoved && doc.razones.length > 0;
-  const isClean    = !isRemoved && doc.razones.length === 0;
 
   const accentColor = isRemoved ? 'var(--danger)' : isFlagged ? 'rgba(234,179,8,0.85)' : 'var(--ok)';
   const StatusIcon  = isRemoved ? XCircle : isFlagged ? AlertTriangle : CheckCircle;
@@ -314,32 +313,33 @@ const VALID_FILTROS = new Set(['todos', 'conservados', 'eliminados', 'pii', 'dup
 
 export default function DiffView() {
   const { nombre }   = useParams();
-  const navigate     = useNavigate();
   const [params]     = useSearchParams();
 
   const filtroInicial = VALID_FILTROS.has(params.get('filtro')) ? params.get('filtro') : 'todos';
   const [filtro, setFiltro]   = useState(filtroInicial);
   const [page, setPage]       = useState(1);
-  const [data, setData]       = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError]     = useState(null);
+  const [resultado, setResultado] = useState(null);
+  const consulta = new URLSearchParams({ filtro, page, per_page: 30 });
+  const url = `${BASE}/api/metrics/diff/${nombre}?${consulta}`;
+  const loading = resultado?.url !== url;
+  const data = loading ? null : resultado.data;
+  const error = loading ? null : resultado.error;
 
-  const fetchData = useCallback(async (f, p) => {
-    setLoading(true);
-    setError(null);
-    try {
-      const params = new URLSearchParams({ filtro: f, page: p, per_page: 30 });
-      const res = await fetch(`${BASE}/api/metrics/diff/${nombre}?${params}`);
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      setData(await res.json());
-    } catch (e) {
-      setError(e.message);
-    } finally {
-      setLoading(false);
+  useEffect(() => {
+    const controller = new AbortController();
+    async function cargar() {
+      try {
+        const res = await fetch(url, { signal: controller.signal });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        if (!controller.signal.aborted) setResultado({ url, data });
+      } catch (e) {
+        if (!controller.signal.aborted) setResultado({ url, error: e.message });
+      }
     }
-  }, [nombre]);
-
-  useEffect(() => { fetchData(filtro, page); }, [fetchData, filtro, page]);
+    cargar();
+    return () => controller.abort();
+  }, [url]);
 
   function cambiarFiltro(f) { setFiltro(f); setPage(1); }
 

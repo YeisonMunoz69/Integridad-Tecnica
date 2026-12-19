@@ -17,10 +17,10 @@ Entrada: data/runs/{run}/duplicados_encontrados.json
 Salida:  data/runs/{run}/scorecards/scorecard_{timestamp}.json
 """
 from datetime import datetime
-from pathlib import Path
 
 import pandas as pd
 
+from src.alerts import evaluar_alertas
 from src.config import settings
 from src.utils.io import guardar_json, leer_json, leer_parquet
 
@@ -50,7 +50,7 @@ def _calcular_mi02_pii(df: pd.DataFrame) -> tuple[float, int]:
 
 def _calcular_mi03_toxicidad(df: pd.DataFrame) -> tuple[float, float, int]:
     """MI-03: Calcula el score promedio y % de documentos toxicos."""
-    if "score_toxicidad" not in df.columns:
+    if df.empty or "score_toxicidad" not in df.columns:
         return 0.0, 0.0, 0
     total = len(df)
     score_promedio = float(df["score_toxicidad"].mean())
@@ -66,50 +66,6 @@ def _calcular_mi04_limpieza(total_final: int, rutas) -> tuple[float, int]:
     total_original = metadatos.get("total_registros", total_final)
     pct = 100 * total_final / total_original if total_original else 0.0
     return round(pct, 2), total_original
-
-
-def _generar_recomendaciones(
-    ratio_dup: float,
-    pct_pii: float,
-    pct_toxicos: float,
-    pct_limpios: float,
-) -> list[str]:
-    """Genera recomendaciones automaticas segun los umbrales del scorecard."""
-    recs: list[str] = []
-
-    if ratio_dup > _cfg.umbral_alerta_duplicados:
-        recs.append(
-            f"ALTA DUPLICACION: {ratio_dup:.1f}% de documentos son cuasi-duplicados. "
-            f"Se recomienda ajustar el umbral Jaccard a >= 0.7."
-        )
-    else:
-        recs.append("DUPLICACION CONTROLADA: Dentro del limite recomendado.")
-
-    if pct_pii > _cfg.umbral_alerta_pii:
-        recs.append(
-            f"PII DETECTADA: {pct_pii:.1f}% de documentos contienen posibles datos "
-            f"personales. Aplicar ofuscacion o revision manual antes del uso."
-        )
-    else:
-        recs.append("PII CONTROLADA: Por debajo del umbral de riesgo.")
-
-    if pct_toxicos > _cfg.umbral_alerta_toxicidad:
-        recs.append(
-            f"TOXICIDAD ELEVADA: {pct_toxicos:.1f}% de documentos superan el umbral. "
-            f"Filtrar antes del entrenamiento."
-        )
-    else:
-        recs.append("TOXICIDAD CONTROLADA: Dentro de los limites aceptables.")
-
-    if pct_limpios < (100.0 - _cfg.umbral_alerta_limpieza):
-        recs.append(
-            f"BAJA CALIDAD ESTRUCTURAL: Solo {pct_limpios:.1f}% de registros superaron "
-            f"los filtros. Revisar la fuente de datos."
-        )
-    else:
-        recs.append("CALIDAD ESTRUCTURAL ADECUADA: El descarte esta dentro del rango normal.")
-
-    return recs
 
 
 # ─── Funcion principal ────────────────────────────────────────────────────────
@@ -144,13 +100,13 @@ def generar_scorecard() -> dict:
 
     print(f"  MI-01 Duplicados : {ratio_dup:.2f}%")
     print(f"  MI-02 PII        : {pct_pii:.2f}%")
-    print(f"  MI-03 Toxicidad  : {score_tox:.4f} (promedio)")
+    print(f"  MI-03 Toxicidad  : {score_tox:.6f} (promedio)")
     print(f"  MI-04 Limpios    : {pct_limpios:.2f}%")
 
     # 3. Construir scorecard
     ahora = datetime.now()
     run_nombre = settings.run_activo or "default"
-    scorecard = {
+    scorecard = evaluar_alertas({
         "scorecard_id": ahora.strftime("SC-%Y%m%d-%H%M%S"),
         "run": run_nombre,
         "fecha_generacion": ahora.isoformat(),
@@ -161,34 +117,29 @@ def generar_scorecard() -> dict:
                 "valor": round(ratio_dup, 2),
                 "unidad": "%",
                 "metodo": "MinHash + LSH (Jaccard >= 0.8)",
-                "umbral_alerta": f">{_cfg.umbral_alerta_duplicados}%",
                 "pares_duplicados": total_dup,
             },
             "MI-02_pct_pii": {
                 "valor": round(pct_pii, 2),
                 "unidad": "%",
                 "metodo": "Regex (email, telefono, IPv4, cedula, credenciales)",
-                "umbral_alerta": f">{_cfg.umbral_alerta_pii}%",
                 "documentos_con_pii": docs_pii,
             },
             "MI-03_toxicidad": {
                 "score_promedio": round(score_tox, 6),
                 "pct_documentos_toxicos": round(pct_tox, 2),
                 "metodo": "Diccionario ponderado (200+ terminos, normalizado por longitud)",
-                "umbral_alerta": f"score_promedio > {_cfg.umbral_alerta_toxicidad}",
                 "documentos_toxicos": docs_tox,
             },
             "MI-04_registros_limpios": {
                 "valor": pct_limpios,
                 "unidad": "%",
                 "metodo": "Filtros heuristicos (HTML, longitud, completitud)",
-                "umbral_alerta": f"<{100 - _cfg.umbral_alerta_limpieza}%",
                 "registros_originales": total_orig,
                 "registros_finales": total_final,
             },
         },
-        "recomendaciones": _generar_recomendaciones(ratio_dup, pct_pii, pct_tox, pct_limpios),
-    }
+    })
 
     # 4. Guardar en el directorio del run
     nombre = f"scorecard_{ahora.strftime('%Y%m%d_%H%M%S')}.json"

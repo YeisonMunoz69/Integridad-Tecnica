@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { scorecardMetrics } from '../utils/scorecardMetrics';
 import { Check, X } from 'lucide-react';
 import AnimatedGlowButton from '../components/AnimatedGlowButton';
 import BackButton from '../components/BackButton';
@@ -69,7 +70,6 @@ export default function PipelineRun() {
   // Si este run fue cancelado antes, iniciamos directamente en fallido
   const [terminado, setTerminado]       = useState(false);
   const [fallido, setFallido]           = useState(() => sessionStorage.getItem(CANCEL_KEY) === '1');
-  const [tiempoTotal, setTiempoTotal]   = useState(0);
   // Timestamps de inicio por módulo para mostrar elapsed time en vivo
   const moduleStartRef = useRef({});
   const [elapsed, setElapsed] = useState({});
@@ -81,7 +81,7 @@ export default function PipelineRun() {
   const [cancelando, setCancelando]             = useState(false);
   const [resumenRun, setResumenRun]     = useState(null);
   // Marca el instante en que se montó el componente para detectar runs ya completados
-  const startedAtRef = useRef(Date.now());
+  const [startedAt] = useState(Date.now);
 
   // — Timer para elapsed time de módulos en ejecución —
   useEffect(() => {
@@ -144,7 +144,7 @@ export default function PipelineRun() {
 
         if (estadoRun === 'completado') {
           const fechaFin = run?.fecha_fin ? new Date(run.fecha_fin).getTime() : null;
-          const esReciente = fechaFin ? fechaFin >= startedAtRef.current - 5000 : checkCount >= 3;
+          const esReciente = fechaFin ? fechaFin >= startedAt - 5000 : checkCount >= 3;
           if (!esReciente) return;
           setDescarga(prev => prev ? { ...prev, pct: 100, status: 'completado' } : prev);
           const lats = run?.latencias?.latencias ?? null;
@@ -255,7 +255,7 @@ export default function PipelineRun() {
       detenerPolling();
     };
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [nombre]);
+  }, [nombre, startedAt]);
 
 
   const completados = Object.values(estados).filter(e => e.status === 'completado').length;
@@ -358,7 +358,6 @@ export default function PipelineRun() {
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', marginBottom: '2.5rem' }}>
           {MODULOS.map((m, i) => {
             const e = estados[m.id];
-            const ejecucionIdx = Object.values(estados).findIndex(x => x.status === 'ejecutando');
             const esActual = e.status === 'ejecutando';
             return (
               <div key={m.id} className="card" style={{
@@ -450,16 +449,11 @@ export default function PipelineRun() {
                 Resumen del análisis
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '0.75rem' }}>
-                {[
-                  { label: 'Duplicados',     value: resumenRun.scorecard.mi_01_duplicados?.valor,  unit: '%', ok: (resumenRun.scorecard.mi_01_duplicados?.valor ?? 100) <= 5 },
-                  { label: 'PII detectada',  value: resumenRun.scorecard.mi_02_pii?.valor,         unit: '%', ok: (resumenRun.scorecard.mi_02_pii?.valor ?? 100) <= 2 },
-                  { label: 'Score toxicidad',value: resumenRun.scorecard.mi_03_toxicidad?.valor,   unit: '',  ok: (resumenRun.scorecard.mi_03_toxicidad?.valor ?? 1) < 0.001 },
-                  { label: 'Docs limpios',   value: resumenRun.scorecard.mi_04_limpios?.valor,     unit: '%', ok: (resumenRun.scorecard.mi_04_limpios?.valor ?? 0) >= 95 },
-                ].map(({ label, value, unit, ok }) => (
-                  <div key={label} style={{ padding: '0.65rem 0.85rem', background: 'rgba(255,255,255,0.03)', borderRadius: 8, borderLeft: `2px solid ${ok ? 'var(--ok)' : 'var(--warn)'}` }}>
-                    <div style={{ fontSize: '0.68rem', color: 'var(--text-faint)', marginBottom: '0.25rem' }}>{label}</div>
-                    <div style={{ fontFamily: 'var(--font-display)', fontSize: '1.15rem', color: ok ? 'var(--ok)' : 'var(--warn)' }}>
-                      {value != null ? `${typeof value === 'number' && value < 0.01 ? value.toFixed(6) : value.toFixed(1)}${unit}` : '—'}
+                {scorecardMetrics(resumenRun.scorecard).map(({ id, label, value, status }) => (
+                  <div key={id} style={{ padding: '0.65rem 0.85rem', background: 'rgba(255,255,255,0.03)', borderRadius: 8, borderLeft: `2px solid var(--${status})` }}>
+                    <div style={{ fontSize: '0.7rem', color: 'var(--text-dim)', marginBottom: '0.25rem' }}>{label}</div>
+                    <div style={{ fontFamily: 'var(--font-display)', fontSize: '1.15rem', color: `var(--${status})` }}>
+                      {value}{status === 'danger' && ' · Revisar'}
                     </div>
                   </div>
                 ))}
@@ -467,7 +461,7 @@ export default function PipelineRun() {
               <div style={{ marginTop: '0.85rem', fontSize: '0.72rem', color: 'var(--text-dim)' }}>
                 {resumenRun.scorecard.mi_04_limpios?.registros_originales ?? '?'} docs originales
                 {' → '}
-                <strong style={{ color: 'var(--ok)' }}>{resumenRun.scorecard.mi_04_limpios?.registros_finales ?? '?'} docs limpios</strong>
+                <strong>{resumenRun.scorecard.mi_04_limpios?.registros_finales ?? '?'} docs limpios</strong>
               </div>
             </div>
           )}
