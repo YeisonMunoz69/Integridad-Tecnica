@@ -3,10 +3,10 @@ import { useNavigationGuardCheck } from '../context/NavigationGuard';
 
 const NAV_ITEMS = [
   { label: 'Inicio',      to: '/' },
-  { label: 'Pipeline',    to: '/modo' },
+  { label: 'Análisis',    to: '/modo' },
   { label: 'Resultados',  to: '/dashboard' },
-  { label: 'Mi Dataset',  to: '/guia' },
-  { label: 'Acerca de',   to: '/acerca' },
+  { label: 'Mis datos',   to: '/guia' },
+  { label: 'Proyecto',    to: '/acerca' },
 ];
 
 export default function NavPill() {
@@ -15,33 +15,27 @@ export default function NavPill() {
   const verificarGuard = useNavigationGuardCheck();
 
   function handleNav(to) {
-    if (pathname === to) return;          // ya estamos aquí
+    if (pathname === to) {
+      window.scrollTo({ top: 0, behavior: 'instant' });
+      return;
+    }
     if (verificarGuard()) return;         // bloqueado — guard mostró el dialog
+    window.scrollTo({ top: 0, behavior: 'instant' });
     navigate(to);
   }
 
   return (
-    <nav className="nav anim-fadeup-1">
+    <nav className="nav anim-fadeup-1" aria-label="Principal">
       <div className="nav-pill">
-        <button
-          className="nav-logo"
-          title="Integridad-Tecnica-LLMs"
-          onClick={() => handleNav('/')}
-          style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}
-        >
-          <svg viewBox="0 0 16 16" aria-hidden="true">
-            <circle cx="8" cy="8" r="5.5" />
-            <path d="M8 2.5 L8 13.5 M2.5 8 L13.5 8" strokeLinecap="round" />
-          </svg>
-        </button>
         {NAV_ITEMS.map(({ label, to }) => (
           <button
             key={to}
+            aria-current={pathname === to ? 'page' : undefined}
             className={`nav-item${pathname === to ? ' active' : ''}`}
             onClick={() => handleNav(to)}
-            style={{ background: 'none', border: 'none', cursor: 'pointer' }}
           >
-            {label}
+            {to === '/' && <img src="/llm-integrity.svg" alt="" width="30" height="32" />}
+            <span>{label}</span>
           </button>
         ))}
       </div>

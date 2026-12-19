@@ -1,0 +1,198 @@
+.integrity {
+  --ink: #fff8ea;
+  --gold: #ffd28a;
+  --copy: #d0d2d7;
+  --line: rgb(255 248 234 / 19%);
+  --measure: min(84%, 1140px);
+  color: var(--ink);
+  background: linear-gradient(180deg, transparent 45vh, rgb(9 13 21 / 92%) 120vh);
+}
+
+.integrity a {
+  color: inherit;
+  display: inline-flex;
+  align-items: center;
+  gap: .7rem;
+  text-decoration: none;
+}
+.integrity :is(a, button, summary):focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 5px;
+}
+.integrity .nav-item.active, .integrity .nav-item:hover { color: var(--gold); }
+
+.integrity-cover {
+  position: relative;
+  display: grid;
+  grid-template-rows: 1fr auto;
+  width: var(--measure);
+  margin: auto;
+  min-height: 100vh;
+  min-height: 100svh;
+  padding-top: 6rem;
+}
+.integrity-intro {
+  display: grid;
+  grid-template-columns: 1.22fr 1fr;
+  gap: 5%;
+  align-items: center;
+  padding: 3rem 0;
+}
+.integrity-kicker, .integrity-credit {
+  font-size: .73rem;
+  font-weight: 500;
+  letter-spacing: .15em;
+  text-transform: uppercase;
+}
+.integrity-kicker {
+  display: flex;
+  align-items: center;
+  gap: .85rem;
+  color: var(--gold);
+}
+.integrity-kicker::before {
+  content: "";
+  width: 2.4rem;
+  height: 1px;
+  background: currentColor;
+}
+.integrity h1, .integrity h2, .integrity dd {
+  font-family: var(--font-display);
+  font-weight: 400;
+  letter-spacing: -.035em;
+  line-height: 1.08;
+}
+.integrity h1 { font-size: clamp(3.5rem, 7.1vw, 6.25rem); margin: 1.4rem 0 1.6rem; }
+.integrity em { color: var(--gold); }
+.integrity-lead, .integrity-block p:not(.integrity-kicker), .integrity-sample > p:not(.integrity-kicker) {
+  color: var(--copy);
+  line-height: 1.72;
+  font-size: clamp(1rem, 1.3vw, 1.125rem);
+  font-weight: 400;
+  text-wrap: pretty;
+}
+.integrity-lead { max-width: 30em; }
+.integrity-actions { display: flex; flex-wrap: wrap; gap: .85rem; margin-top: 2rem; }
+.integrity-actions a {
+  justify-content: center;
+  min-height: 3.3rem;
+  padding: .85rem 1.6rem;
+  border: 1px solid rgb(255 255 255 / 36%);
+  border-radius: 3rem;
+  font-weight: 500;
+  font-size: .96rem;
+  background: rgb(10 13 20 / 40%);
+  transition: background .2s, border-color .2s;
+}
+.integrity-actions a:hover { border-color: var(--gold); }
+.integrity-actions .integrity-primary {
+  color: #191914;
+  background: var(--gold);
+  border-color: var(--gold);
+}
+.integrity-actions .integrity-primary:hover { background: #ffe3b0; }
+.integrity-art {
+  position: relative;
+  width: min(100%, 52vh, 455px);
+  justify-self: center;
+}
+.integrity-art::before, .integrity-art::after {
+  content: "";
+  position: absolute;
+  border: 1px solid rgb(255 222 153 / 36%);
+  border-radius: 50%;
+  inset: 5% 0 auto;
+  aspect-ratio: 1;
+  box-shadow: 0 0 90px rgb(253 211 141 / 9%);
+}
+.integrity-art::after {
+  inset: 1.5% -3.5% auto;
+  border-color: rgb(255 222 153 / 14%);
+}
+.integrity-art img { width: 100%; height: auto; display: block; position: relative; z-index: 1; }
+.integrity-credit {
+  border-top: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 1.8rem 0 2rem;
+  color: var(--copy);
+  letter-spacing: .12em;
+  font-size: .68rem;
+}
+.integrity-credit span span { padding: 0 .55em; color: var(--gold); }
+.integrity-credit a:hover, .integrity a.integrity-link { color: var(--gold); }
+.integrity-block, .integrity-sample {
+  width: var(--measure);
+  margin: auto;
+  padding: clamp(5rem, 10vw, 9rem) 0;
+}
+.integrity-block {
+  display: grid;
+  grid-template-columns: .95fr 1.05fr;
+  gap: 9%;
+  scroll-margin-top: 3.5rem;
+}
+.integrity h2 { font-size: clamp(2.3rem, 4.1vw, 3.8rem); margin: 1.4rem 0; }
+.integrity-link { margin-top: 1.6rem; font-weight: 500; }
+.integrity-steps details, .integrity-sample { border-top: 1px solid var(--line); }
+.integrity-steps details:last-child { border-bottom: 1px solid var(--line); }
+.integrity-steps summary {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 1.6rem 1fr auto;
+  gap: .8rem;
+  padding: 1.5rem 0;
+  font-size: 1.1rem;
+  font-weight: 500;
+  cursor: pointer;
+  list-style: none;
+}
+.integrity-steps summary::-webkit-details-marker { display: none; }
+.integrity-steps summary span { color: var(--gold); font-size: .82rem; }
+.integrity-steps details[open] svg { transform: rotate(180deg); }
+.integrity-steps p { padding: 0 0 1.6rem 2.4rem; }
+.integrity-sample dl {
+  display: grid;
+  grid-template-columns: repeat(4,1fr);
+  gap: 1.6rem;
+  margin: 3.2rem 0;
+}
+.integrity-sample dl div { display: flex; flex-direction: column-reverse; justify-content: flex-end; gap: .75rem; }
+.integrity-sample dt { color: var(--copy); line-height: 1.45; }
+.integrity-sample dd { font-size: clamp(2.1rem, 4.2vw, 3.85rem); }
+.integrity-sample p { max-width: 46rem; }
+.integrity footer {
+  padding: 1.8rem;
+  border-top: 1px solid var(--line);
+  color: var(--copy);
+  font-size: .83rem;
+  text-align: center;
+}
+
+@media (max-width: 1020px) {
+  .integrity { --measure: 90%; }
+  .integrity-actions a { padding: .85rem 1.1rem; font-size: .9rem; }
+  .integrity-block { gap: 5%; }
+}
+
+@media (max-width: 760px) {
+  .integrity-cover { padding-top: 4.5rem; }
+  .integrity-intro { grid-template-columns: 1fr; align-content: center; text-align: center; gap: 1.65rem; padding: 1.5rem 0 2rem; }
+  .integrity-art { grid-row: 1; width: min(52vw, 27svh, 240px); }
+  .integrity-copy .integrity-kicker, .integrity-actions { justify-content: center; }
+  .integrity-kicker { font-size: .65rem; letter-spacing: .13em; }
+  .integrity-copy .integrity-kicker::before { display: none; }
+  .integrity h1 { margin: .7rem auto 1rem; font-size: clamp(3rem, 13vw, 4.5rem); }
+  .integrity-lead { margin: auto; font-size: 1rem; line-height: 1.55; }
+  .integrity-actions { margin-top: 1.35rem; gap: .55rem; }
+  .integrity-actions a { min-height: 2.95rem; font-size: .875rem; padding: .75rem 1rem; gap: .4rem; }
+  .integrity-credit { padding: 1.2rem 0; justify-content: center; }
+  .integrity-credit > span { display: none; }
+  .integrity-block { grid-template-columns: 1fr; gap: 2rem; }
+  .integrity-sample dl { grid-template-columns: repeat(2,1fr); margin: 2rem 0; }
+  .integrity-sample .integrity-actions { justify-content: start; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .integrity [class*="anim-fadeup-"] { animation: none; opacity: 1; }
+}
